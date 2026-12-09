@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PasswordChangedMail;
+use App\Mail\WelcomeMail;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -9,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -106,6 +109,15 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        try {
+            Mail::to($user->email)->send(new WelcomeMail($user->username));
+        } catch (Throwable $e) {
+            Log::warning('No se pudo enviar el correo de bienvenida', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return redirect()->route('dashboard.account', $cuenta->id);
     }
 
@@ -183,19 +195,34 @@ class AuthController extends Controller
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 
+        $resetUser = null;
+
         $status = Password::reset(
             $datos,
-            function (User $user, string $password): void {
+            function (User $user, string $password) use (&$resetUser): void {
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                $resetUser = $user;
 
                 event(new PasswordReset($user));
             }
         );
 
         if ($status === Password::PASSWORD_RESET) {
+            if ($resetUser instanceof User) {
+                try {
+                    Mail::to($resetUser->email)->send(new PasswordChangedMail($resetUser->username));
+                } catch (Throwable $e) {
+                    Log::warning('No se pudo enviar el correo de confirmación de restablecimiento de contraseña', [
+                        'user_id' => $resetUser->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             return redirect()
                 ->route('login')
                 ->with('status', 'Tu contraseña se actualizó correctamente. Ya podés iniciar sesión.');

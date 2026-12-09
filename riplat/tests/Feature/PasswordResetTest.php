@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PasswordChangedMail;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
@@ -51,6 +53,8 @@ class PasswordResetTest extends TestCase
 
     public function test_user_can_reset_password_with_valid_token(): void
     {
+        Mail::fake();
+
         $user = User::factory()->create([
             'email' => 'reset@example.test',
             'password' => 'vieja-clave-123',
@@ -74,6 +78,9 @@ class PasswordResetTest extends TestCase
 
         $user->refresh();
         $this->assertTrue(Hash::check('nueva-clave-456', $user->password));
+        Mail::assertSent(PasswordChangedMail::class, function (PasswordChangedMail $mail): bool {
+            return $mail->hasTo('reset@example.test');
+        });
     }
 
     public function test_password_reset_rejects_invalid_token(): void

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AccountDeletedMail;
 use App\Models\Categoria;
 use App\Models\Movimiento;
 use App\Models\ReglaFinanciera;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AccountDeletionTest extends TestCase
@@ -15,8 +17,12 @@ class AccountDeletionTest extends TestCase
 
     public function test_user_can_delete_account_with_current_password_and_cascades_related_data(): void
     {
+        Mail::fake();
+
         /** @var User $user */
         $user = User::factory()->create([
+            'username' => 'usuario_baja',
+            'email' => 'baja@example.test',
             'password' => 'mi-clave-segura',
         ]);
         $cuenta = $user->cuenta()->create([
@@ -57,6 +63,9 @@ class AccountDeletionTest extends TestCase
         $this->assertDatabaseMissing('movimientos', ['id' => $movimiento->id]);
         $this->assertDatabaseMissing('reglas_financieras', ['id' => $regla->id]);
         $this->assertDatabaseHas('categorias', ['id' => $categoria->id]);
+        Mail::assertSent(AccountDeletedMail::class, function (AccountDeletedMail $mail): bool {
+            return $mail->hasTo('baja@example.test') && $mail->username === 'usuario_baja';
+        });
     }
 
     public function test_account_deletion_fails_with_incorrect_password(): void

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Mail\WelcomeMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -13,6 +15,8 @@ class AuthenticationTest extends TestCase
 
     public function test_registration_creates_user_and_individual_account_and_logs_in(): void
     {
+        Mail::fake();
+
         $response = $this->post(route('register.store'), [
             'username' => 'nueva_persona',
             'email' => 'persona@example.test',
@@ -32,6 +36,9 @@ class AuthenticationTest extends TestCase
             'moneda' => 'ARS',
         ]);
         $response->assertRedirect(route('dashboard.account', $user->cuenta->id));
+        Mail::assertSent(WelcomeMail::class, function (WelcomeMail $mail): bool {
+            return $mail->hasTo('persona@example.test') && $mail->username === 'nueva_persona';
+        });
     }
 
     public function test_registration_requires_accepting_terms_and_privacy_policy(): void

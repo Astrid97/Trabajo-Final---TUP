@@ -67,6 +67,110 @@
         </form>
     </section>
 
+    <section class="profile-settings" aria-labelledby="change-password-title">
+        <p class="eyebrow">Seguridad</p>
+        <h2 id="change-password-title">Cambiar contraseña</h2>
+        <p class="profile-settings-copy">
+            Elegí una contraseña segura de al menos 8 caracteres. Te enviaremos un correo de confirmación al actualizarla.
+        </p>
+
+        @if(session('password_status'))
+            <p class="profile-success" role="status">{{ session('password_status') }}</p>
+        @endif
+
+        <form
+            class="profile-password-form"
+            method="POST"
+            action="{{ route('profile.password.update', $cuentaId) }}"
+        >
+            @csrf
+            @method('PUT')
+
+            <div class="auth-field">
+                <label for="profile-current-password">Contraseña actual</label>
+                <div class="password-input-wrap">
+                    <input
+                        id="profile-current-password"
+                        name="current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                        aria-describedby="profile-current-password-error"
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-toggle="profile-current-password"
+                        aria-label="Mostrar contraseña"
+                        aria-pressed="false"
+                    >
+                        <i data-lucide="eye" data-icon-show></i>
+                        <i data-lucide="eye-off" data-icon-hide hidden></i>
+                    </button>
+                </div>
+                @error('current_password', 'passwordUpdate')
+                    <p class="auth-error" id="profile-current-password-error">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="auth-field">
+                <label for="profile-new-password">Nueva contraseña</label>
+                <div class="password-input-wrap">
+                    <input
+                        id="profile-new-password"
+                        name="password"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                        aria-describedby="profile-new-password-error"
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-toggle="profile-new-password"
+                        aria-label="Mostrar contraseña"
+                        aria-pressed="false"
+                    >
+                        <i data-lucide="eye" data-icon-show></i>
+                        <i data-lucide="eye-off" data-icon-hide hidden></i>
+                    </button>
+                </div>
+                @error('password', 'passwordUpdate')
+                    <p class="auth-error" id="profile-new-password-error">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="auth-field">
+                <label for="profile-password-confirmation">Repetir nueva contraseña</label>
+                <div class="password-input-wrap">
+                    <input
+                        id="profile-password-confirmation"
+                        name="password_confirmation"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-toggle="profile-password-confirmation"
+                        aria-label="Mostrar contraseña"
+                        aria-pressed="false"
+                    >
+                        <i data-lucide="eye" data-icon-show></i>
+                        <i data-lucide="eye-off" data-icon-hide hidden></i>
+                    </button>
+                </div>
+            </div>
+
+            <button class="primary-button profile-save-button" type="submit">
+                Actualizar contraseña
+            </button>
+        </form>
+    </section>
+
     <form method="POST" action="{{ route('logout') }}" class="profile-logout-form">
         @csrf
         <button class="secondary-button" type="submit">Cerrar sesión</button>

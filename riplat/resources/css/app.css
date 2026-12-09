@@ -2425,3 +2425,9 @@ body.modal-open {
 .auth-forgot-link:hover {
     text-decoration: underline;
 }
+
+.profile-password-form {
+    display: grid;
+    gap: 14px;
+    max-width: 420px;
+}

@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/perfil/{cuentaId}', [ProfileController::class, 'index'])
         ->name('profile');
+    Route::put('/perfil/{cuentaId}/contrasena', [ProfileController::class, 'updatePassword'])
+        ->name('profile.password.update');
     Route::delete('/perfil/{cuentaId}', [ProfileController::class, 'destroy'])
         ->name('profile.destroy');
 
