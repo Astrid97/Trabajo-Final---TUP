@@ -181,7 +181,7 @@ Semana 8  [███████████████████████
 - **Frontend (PWA):** HTML5, CSS3, TypeScript, Service Workers y LocalStorage API.
 - **Backend (API):** PHP con **Laravel** (arquitectura en capas: Controllers, Services, Repositories, Models).
 - **Persistencia:** Base de datos relacional **SQL** (MySQL / PostgreSQL) mediante Eloquent ORM con transacciones ACID.
-- **Inteligencia Artificial:** Modelos LLM integrados vía **OpenRouter** con soporte para *Function Calling* / *Tool Use*.
+- **Inteligencia Artificial:** Modelo LLM integrado con la API de Gemini con soporte para *Function Calling* / *Tool Use*.
 - **Infraestructura:** Cloud PaaS para backend/SQL y CDN estática (Vercel / Netlify) para el frontend PWA.
 - **Gestión:** Git, GitHub y tableros Kanban (Jira / Trello).
 

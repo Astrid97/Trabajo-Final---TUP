@@ -36,7 +36,15 @@ return [
     ],
 
     'gemini' => [
-        'key' => env('GEMINI_API_KEY',''),
-    ]
+        'key' => env('GEMINI_API_KEY', ''),
+        'base_url' => rtrim((string) env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/models'), '/'),
+        'models' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('GEMINI_MODELS', 'gemini-flash-lite-latest,gemini-3.6-flash,gemini-3.1-flash-lite'))
+        ))),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 20),
+        'retries' => (int) env('GEMINI_RETRIES', 1),
+        'retry_delay_ms' => (int) env('GEMINI_RETRY_DELAY_MS', 500),
+    ],
 
 ];

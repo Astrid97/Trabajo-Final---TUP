@@ -60,4 +60,35 @@ class GeminiServiceTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    public function test_falls_back_to_next_model_when_primary_returns_503_and_sends_key_in_header(): void
+    {
+        config([
+            'services.gemini.key' => 'test-secret-key',
+            'services.gemini.models' => ['modelo-principal', 'modelo-respaldo'],
+            'services.gemini.retries' => 1,
+            'services.gemini.retry_delay_ms' => 0,
+        ]);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/models/modelo-principal:generateContent' => Http::response([
+                'error' => ['status' => 'UNAVAILABLE'],
+            ], 503),
+            'generativelanguage.googleapis.com/v1beta/models/modelo-respaldo:generateContent' => Http::response([
+                'candidates' => [
+                    ['content' => ['parts' => [['text' => 'ok desde respaldo']]]],
+                ],
+            ], 200),
+        ]);
+
+        $response = app(GeminiService::class)->analyzeIntent('hola', []);
+
+        $this->assertSame('ok desde respaldo', $response['candidates'][0]['content']['parts'][0]['text']);
+
+        Http::assertSentCount(3); // 2 intentos en modelo-principal + 1 exitoso en modelo-respaldo
+        Http::assertSent(function ($request) {
+            return $request->hasHeader('x-goog-api-key', 'test-secret-key')
+                && ! str_contains($request->url(), 'key=');
+        });
+    }
 }
