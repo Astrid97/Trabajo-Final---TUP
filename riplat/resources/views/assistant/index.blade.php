@@ -17,13 +17,29 @@
             <p class="eyebrow">Consulta</p>
             <h3>Habla con tu asistente</h3>
         </div>
+        <button
+            type="button"
+            id="chat-clear-button"
+            class="secondary-button chat-clear-button"
+            data-clear-url="{{ route('assistant.clear') }}"
+            @if($mensajes->isEmpty()) hidden @endif
+        >
+            Limpiar chat
+        </button>
     </div>
 
     <div class="chat-thread" id="chat-thread">
-        <div class="chat-message bot">
+        <div class="chat-message bot" data-welcome-message>
             <strong>Riplat IA</strong>
             <p>Podés registrar movimientos, consultar si te alcanza para un gasto y configurar tu saldo mínimo por chat. Por ejemplo: “¿Puedo gastar $8000?” o “Configurá mi saldo mínimo en $400000”.</p>
         </div>
+
+        @foreach($mensajes as $msg)
+            <div class="chat-message {{ $msg->rol === 'user' ? 'user' : 'bot' }}">
+                <strong>{{ $msg->rol === 'user' ? 'Vos' : 'Riplat IA' }}</strong>
+                <p>{{ $msg->contenido }}</p>
+            </div>
+        @endforeach
     </div>
 
     <form id="chat-form" class="chat-form" action="{{ route('assistant.chat') }}">
@@ -50,6 +66,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('chat-form');
     const input = document.getElementById('chat-input');
     const thread = document.getElementById('chat-thread');
+    const clearButton = document.getElementById('chat-clear-button');
+
+    thread.scrollTop = thread.scrollHeight;
 
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.shiftKey || event.isComposing) {
@@ -74,7 +93,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
         thread.appendChild(message);
         thread.scrollTop = thread.scrollHeight;
+
+        if (clearButton) {
+            clearButton.hidden = false;
+        }
     };
+
+    if (clearButton) {
+        clearButton.addEventListener('click', async () => {
+            if (!confirm('¿Querés borrar el historial de esta conversación?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(clearButton.dataset.clearUrl, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('No se pudo limpiar el chat.');
+                }
+
+                thread.querySelectorAll('.chat-message:not([data-welcome-message])').forEach((node) => {
+                    node.remove();
+                });
+                clearButton.hidden = true;
+            } catch (error) {
+                addMessage(error.message || 'No se pudo limpiar el historial.', 'bot');
+            }
+        });
+    }
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();

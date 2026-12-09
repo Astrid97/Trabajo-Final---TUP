@@ -2431,3 +2431,116 @@ body.modal-open {
     gap: 14px;
     max-width: 420px;
 }
+
+.profile-sections {
+    display: grid;
+    gap: 12px;
+}
+
+.profile-accordion {
+    border: 1px solid var(--riplat-border);
+    border-radius: 14px;
+    background: var(--riplat-card);
+    overflow: hidden;
+}
+
+.profile-accordion-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    cursor: pointer;
+    list-style: none;
+    transition: background-color 0.15s ease;
+}
+
+.profile-accordion-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.profile-accordion-trigger:hover {
+    background: rgba(17, 206, 199, 0.06);
+}
+
+.profile-accordion-trigger > div {
+    display: grid;
+    gap: 3px;
+}
+
+.profile-accordion-title {
+    color: var(--riplat-dark);
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.profile-accordion-subtitle {
+    color: var(--riplat-muted);
+    font-size: 0.8rem;
+}
+
+.profile-accordion-chevron {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border-right: 2px solid var(--riplat-muted);
+    border-bottom: 2px solid var(--riplat-muted);
+    transform: rotate(45deg);
+    transition: transform 0.2s ease;
+}
+
+.profile-accordion[open] > .profile-accordion-trigger .profile-accordion-chevron {
+    transform: rotate(-135deg);
+}
+
+.profile-accordion-body {
+    display: grid;
+    gap: 14px;
+    padding: 4px 20px 20px;
+    border-top: 1px solid var(--riplat-border);
+}
+
+.profile-accordion-body .profile-settings-copy {
+    margin-top: 12px;
+}
+
+.profile-action-row {
+    padding-top: 4px;
+}
+
+.profile-logout-btn {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+}
+
+.profile-accordion-danger {
+    border-color: rgba(232, 121, 104, 0.45);
+    background: rgba(232, 121, 104, 0.04);
+}
+
+.profile-danger-trigger:hover {
+    background: rgba(232, 121, 104, 0.1);
+}
+
+.profile-danger-trigger .profile-accordion-title {
+    color: var(--expense);
+}
+
+.profile-danger-trigger .profile-accordion-chevron {
+    border-color: var(--expense);
+}
+
+.profile-accordion-danger .profile-accordion-body {
+    border-top-color: rgba(232, 121, 104, 0.25);
+}
+
+.chat-clear-button {
+    width: auto;
+    padding: 8px 14px;
+    font-size: 0.78rem;
+}
+
+.chat-clear-button[hidden] {
+    display: none;
+}

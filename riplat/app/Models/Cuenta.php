@@ -6,8 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\User;
+use App\Models\MensajeChat;
 use App\Models\Movimiento;
+use App\Models\User;
 class Cuenta extends Model
 {
     use HasFactory;
@@ -26,5 +27,10 @@ class Cuenta extends Model
     public function movimientos(): HasMany
     {
         return $this->hasMany(Movimiento::class);
+    }
+
+    public function mensajesChat(): HasMany
+    {
+        return $this->hasMany(MensajeChat::class);
     }
 }

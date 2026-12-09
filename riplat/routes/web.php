@@ -91,6 +91,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/api/assistant/chat', [AssistantController::class, 'chat'])
         ->name('assistant.chat');
+    Route::delete('/api/assistant/chat', [AssistantController::class, 'clear'])
+        ->name('assistant.clear');
 
     Route::get(
         '/movimientos/{cuentaId}',

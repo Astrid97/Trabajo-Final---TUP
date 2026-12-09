@@ -19,8 +19,16 @@ class AssistantController extends Controller
         $cuenta = request()->user()->cuenta;
         abort_unless($cuenta && $cuenta->id === $cuentaId, 404);
 
+        $mensajes = $cuenta->mensajesChat()
+            ->latest('id')
+            ->take(100)
+            ->get()
+            ->reverse()
+            ->values();
+
         return view('assistant.index', [
             'cuentaId' => $cuenta->id,
+            'mensajes' => $mensajes,
         ]);
     }
 
@@ -39,11 +47,23 @@ class AssistantController extends Controller
             ], 403);
         }
 
+        $mensajeUsuario = trim((string) $request->input('mensaje'));
+
         try {
             $resultado = $this->assistantService->processChat(
-                $request->input('mensaje'),
+                $mensajeUsuario,
                 $cuenta
             );
+
+            $cuenta->mensajesChat()->create([
+                'rol' => 'user',
+                'contenido' => $mensajeUsuario,
+            ]);
+
+            $cuenta->mensajesChat()->create([
+                'rol' => 'bot',
+                'contenido' => (string) ($resultado['message'] ?? 'Recibí tu solicitud.'),
+            ]);
 
             return response()->json($resultado);
         } catch (GeminiApiException $e) {
@@ -63,5 +83,21 @@ class AssistantController extends Controller
                 'message' => 'Hubo un error al procesar tu solicitud. Intentá nuevamente en unos minutos.',
             ], 500);
         }
+    }
+
+    public function clear(Request $request)
+    {
+        $cuenta = $request->user()->cuenta;
+
+        if (! $cuenta) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No tienes una cuenta financiera configurada.',
+            ], 403);
+        }
+
+        $cuenta->mensajesChat()->delete();
+
+        return response()->json(['status' => 'ok']);
     }
 }
