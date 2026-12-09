@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'contact_email' => env('APP_CONTACT_EMAIL', 'riplat.soporte@gmail.com'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

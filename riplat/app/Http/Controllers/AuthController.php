@@ -3,11 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -69,6 +74,7 @@ class AuthController extends Controller
             'username' => ['required', 'string', 'max:40', 'alpha_dash', 'unique:users,username'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'terms' => ['accepted'],
         ], [
             'username.required' => 'Elegí un nickname.',
             'username.alpha_dash' => 'El nickname solo puede contener letras, números, guiones y guiones bajos.',
@@ -78,6 +84,7 @@ class AuthController extends Controller
             'email.unique' => 'Ya existe una cuenta con ese correo.',
             'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
+            'terms.accepted' => 'Tenés que aceptar los Términos y Condiciones y la Política de Privacidad para registrarte.',
         ]);
 
         [$user, $cuenta] = DB::transaction(function () use ($datos): array {
@@ -85,6 +92,7 @@ class AuthController extends Controller
                 'username' => $datos['username'],
                 'email' => $datos['email'],
                 'password' => $datos['password'],
+                'terms_accepted_at' => now(),
             ]);
 
             $cuenta = $user->cuenta()->create([
@@ -108,5 +116,95 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    public function showForgotPassword(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetLink(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ], [
+            'email.required' => 'Ingresá tu correo electrónico.',
+            'email.email' => 'Ingresá un correo electrónico válido.',
+        ]);
+
+        try {
+            $status = Password::sendResetLink(['email' => $datos['email']]);
+        } catch (Throwable $e) {
+            Log::warning('No se pudo enviar el correo de recuperación de contraseña', [
+                'email' => $datos['email'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors([
+                    'email' => 'No pudimos enviar el correo en este momento. Intentá nuevamente en unos minutos o contactá a soporte.',
+                ]);
+        }
+
+        if ($status === Password::RESET_THROTTLED) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors([
+                    'email' => 'Esperá un minuto antes de volver a solicitar otro enlace.',
+                ]);
+        }
+
+        return back()->with(
+            'status',
+            'Si existe una cuenta asociada a ese correo, te enviamos un enlace para restablecer tu contraseña.'
+        );
+    }
+
+    public function showResetPassword(Request $request, string $token): View
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'email.required' => 'Ingresá tu correo electrónico.',
+            'email.email' => 'Ingresá un correo electrónico válido.',
+            'password.required' => 'Ingresá tu nueva contraseña.',
+            'password.min' => 'La nueva contraseña debe tener al menos 8 caracteres.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
+        ]);
+
+        $status = Password::reset(
+            $datos,
+            function (User $user, string $password): void {
+                $user->forceFill([
+                    'password' => $password,
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                event(new PasswordReset($user));
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return redirect()
+                ->route('login')
+                ->with('status', 'Tu contraseña se actualizó correctamente. Ya podés iniciar sesión.');
+        }
+
+        return back()
+            ->withInput($request->only('email'))
+            ->withErrors([
+                'email' => 'El enlace de recuperación es inválido o ya venció. Solicitá uno nuevo.',
+            ]);
     }
 }

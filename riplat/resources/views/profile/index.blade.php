@@ -71,5 +71,65 @@
         @csrf
         <button class="secondary-button" type="submit">Cerrar sesión</button>
     </form>
+
+    <section class="profile-danger-zone" aria-labelledby="delete-account-title">
+        <p class="eyebrow eyebrow-danger">Zona de peligro</p>
+        <h2 id="delete-account-title">Eliminar cuenta</h2>
+        <p class="profile-settings-copy">
+            Esta acción es permanente y no se puede deshacer. Se eliminarán tu usuario, tu cuenta financiera,
+            todos tus movimientos y tus reglas configuradas.
+        </p>
+
+        <details class="danger-confirm-box" @if($errors->accountDeletion->isNotEmpty()) open @endif>
+            <summary class="danger-outline-button">Quiero eliminar mi cuenta</summary>
+
+            <form
+                class="profile-delete-form"
+                method="POST"
+                action="{{ route('profile.destroy', $cuentaId) }}"
+                onsubmit="return confirm('¿Confirmás que querés eliminar tu cuenta definitivamente? Esta acción no se puede deshacer.');"
+            >
+                @csrf
+                @method('DELETE')
+
+                <div class="auth-field">
+                    <label for="delete-account-password">Confirmá tu contraseña actual</label>
+                    <div class="password-input-wrap">
+                        <input
+                            id="delete-account-password"
+                            name="password"
+                            type="password"
+                            autocomplete="current-password"
+                            required
+                            aria-describedby="delete-account-password-error"
+                        >
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-password-toggle="delete-account-password"
+                            aria-label="Mostrar contraseña"
+                            aria-pressed="false"
+                        >
+                            <i data-lucide="eye" data-icon-show></i>
+                            <i data-lucide="eye-off" data-icon-hide hidden></i>
+                        </button>
+                    </div>
+                    @error('password', 'accountDeletion')
+                        <p class="auth-error" id="delete-account-password-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <button class="danger-button" type="submit">
+                    Eliminar cuenta definitivamente
+                </button>
+            </form>
+        </details>
+    </section>
+
+    <div class="profile-legal-links">
+        <a href="{{ route('support.index') }}">Soporte y ayuda</a>
+        <a href="{{ route('legal.terms') }}">Términos y Condiciones</a>
+        <a href="{{ route('legal.privacy') }}">Política de Privacidad</a>
+    </div>
 </section>
 @endsection

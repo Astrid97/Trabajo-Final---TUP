@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Cuenta;
 use App\Models\ReglaFinanciera;
+use App\Notifications\ResetPasswordNotification;
 
 class User extends Authenticatable
 {
@@ -18,6 +19,7 @@ class User extends Authenticatable
         'username',
         'email',
         'password',
+        'terms_accepted_at',
     ];
 
     protected $hidden = [
@@ -29,6 +31,7 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 
@@ -40,5 +43,10 @@ class User extends Authenticatable
     public function reglasFinancieras(): HasMany
     {
         return $this->hasMany(ReglaFinanciera::class);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 }

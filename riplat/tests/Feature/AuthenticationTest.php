@@ -18,11 +18,13 @@ class AuthenticationTest extends TestCase
             'email' => 'persona@example.test',
             'password' => 'secure-password-123',
             'password_confirmation' => 'secure-password-123',
+            'terms' => '1',
         ]);
 
         $user = User::where('email', 'persona@example.test')->firstOrFail();
 
         $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->terms_accepted_at);
         $this->assertTrue(Hash::check('secure-password-123', $user->password));
         $this->assertDatabaseHas('cuentas', [
             'user_id' => $user->id,
@@ -30,6 +32,39 @@ class AuthenticationTest extends TestCase
             'moneda' => 'ARS',
         ]);
         $response->assertRedirect(route('dashboard.account', $user->cuenta->id));
+    }
+
+    public function test_registration_requires_accepting_terms_and_privacy_policy(): void
+    {
+        $response = $this->from(route('register'))->post(route('register.store'), [
+            'username' => 'sin_terminos',
+            'email' => 'sinterminos@example.test',
+            'password' => 'secure-password-123',
+            'password_confirmation' => 'secure-password-123',
+        ]);
+
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHasErrors(['terms']);
+        $this->assertDatabaseMissing('users', [
+            'email' => 'sinterminos@example.test',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_legal_pages_are_publicly_accessible_and_show_configured_contact_email(): void
+    {
+        config(['app.contact_email' => 'riplat.soporte@gmail.com']);
+
+        $this->get(route('legal.terms'))
+            ->assertOk()
+            ->assertSee('Términos y Condiciones')
+            ->assertSee('riplat.soporte@gmail.com');
+
+        $this->get(route('legal.privacy'))
+            ->assertOk()
+            ->assertSee('Política de Privacidad')
+            ->assertSee('Agencia de Acceso a la Información Pública')
+            ->assertSee('riplat.soporte@gmail.com');
     }
 
     public function test_registration_rejects_duplicate_identity_and_mismatched_passwords(): void

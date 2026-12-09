@@ -47,15 +47,27 @@
 
         <div class="auth-field">
             <label for="password">Contraseña</label>
-            <input
-                id="password"
-                name="password"
-                type="password"
-                minlength="8"
-                autocomplete="new-password"
-                required
-                aria-describedby="password-error"
-            >
+            <div class="password-input-wrap">
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                    aria-describedby="password-error"
+                >
+                <button
+                    type="button"
+                    class="password-toggle"
+                    data-password-toggle="password"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                >
+                    <i data-lucide="eye" data-icon-show></i>
+                    <i data-lucide="eye-off" data-icon-hide hidden></i>
+                </button>
+            </div>
             @error('password')
                 <p class="auth-error" id="password-error">{{ $message }}</p>
             @enderror
@@ -63,14 +75,49 @@
 
         <div class="auth-field">
             <label for="password_confirmation">Repetir contraseña</label>
-            <input
-                id="password_confirmation"
-                name="password_confirmation"
-                type="password"
-                minlength="8"
-                autocomplete="new-password"
-                required
-            >
+            <div class="password-input-wrap">
+                <input
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+                <button
+                    type="button"
+                    class="password-toggle"
+                    data-password-toggle="password_confirmation"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                >
+                    <i data-lucide="eye" data-icon-show></i>
+                    <i data-lucide="eye-off" data-icon-hide hidden></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="auth-field">
+            <label class="auth-remember auth-terms" for="terms">
+                <input
+                    id="terms"
+                    name="terms"
+                    type="checkbox"
+                    value="1"
+                    @checked(old('terms'))
+                    required
+                    aria-describedby="terms-error"
+                >
+                <span>
+                    Acepto los
+                    <a href="{{ route('legal.terms') }}" target="_blank" rel="noopener">Términos y Condiciones</a>
+                    y la
+                    <a href="{{ route('legal.privacy') }}" target="_blank" rel="noopener">Política de Privacidad</a>.
+                </span>
+            </label>
+            @error('terms')
+                <p class="auth-error" id="terms-error">{{ $message }}</p>
+            @enderror
         </div>
 
         <button class="primary-button auth-submit" type="submit">Crear cuenta</button>

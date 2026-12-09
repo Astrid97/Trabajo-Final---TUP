@@ -1,8 +1,32 @@
 import './bootstrap';
-import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut } from 'lucide';
+import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff } from 'lucide';
 import { ArcElement, Chart, DoughnutController, Tooltip } from 'chart.js';
 
-createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut } });
+createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff } });
+
+document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+	const targetId = button.dataset.passwordToggle;
+	const input = document.getElementById(targetId);
+
+	if (!input) {
+		return;
+	}
+
+	button.addEventListener('click', () => {
+		const isHidden = input.type === 'password';
+		input.type = isHidden ? 'text' : 'password';
+		button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+		button.setAttribute('aria-label', isHidden ? 'Ocultar contraseña' : 'Mostrar contraseña');
+
+		const showIcon = button.querySelector('[data-icon-show]');
+		const hideIcon = button.querySelector('[data-icon-hide]');
+
+		if (showIcon && hideIcon) {
+			showIcon.hidden = isHidden;
+			hideIcon.hidden = !isHidden;
+		}
+	});
+});
 
 Chart.register(ArcElement, DoughnutController, Tooltip);
 

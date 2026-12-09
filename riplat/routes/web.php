@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FinancialContextController;
 use App\Http\Controllers\MovimientoController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,13 @@ Route::get('/', function () {
     return redirect()->route('dashboard.account', $cuenta->id);
 })->name('home');
 
+Route::view('/terminos', 'legal.terminos')->name('legal.terms');
+Route::view('/privacidad', 'legal.privacidad')->name('legal.privacy');
+Route::get('/soporte', [SupportController::class, 'index'])->name('support.index');
+Route::post('/soporte', [SupportController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('support.store');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])
@@ -33,6 +41,18 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/registro', [AuthController::class, 'register'])
         ->middleware('throttle:5,1')
         ->name('register.store');
+
+    Route::get('/olvide-contrasena', [AuthController::class, 'showForgotPassword'])
+        ->name('password.request');
+    Route::post('/olvide-contrasena', [AuthController::class, 'sendResetLink'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::get('/restablecer-contrasena/{token}', [AuthController::class, 'showResetPassword'])
+        ->name('password.reset');
+    Route::post('/restablecer-contrasena', [AuthController::class, 'resetPassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -40,6 +60,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/perfil/{cuentaId}', [ProfileController::class, 'index'])
         ->name('profile');
+    Route::delete('/perfil/{cuentaId}', [ProfileController::class, 'destroy'])
+        ->name('profile.destroy');
 
     Route::get(
         '/dashboard/{cuentaId}',
