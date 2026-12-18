@@ -2812,3 +2812,31 @@ body.modal-open {
         align-items: flex-start;
     }
 }
+
+/* CHAT: respuestas rápidas para confirmar o elegir un movimiento */
+
+.chat-quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.chat-quick-reply {
+    min-width: 40px;
+    padding: 7px 14px;
+    border: 1px solid var(--riplat-primary-dark);
+    border-radius: 999px;
+    background: var(--riplat-card);
+    color: var(--riplat-dark);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.chat-quick-reply:hover,
+.chat-quick-reply:focus-visible {
+    background: var(--riplat-primary-soft);
+    outline: none;
+}

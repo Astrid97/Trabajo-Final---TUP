@@ -15,12 +15,51 @@ class AssistantService
         private readonly GeminiService $gemini,
         private readonly MovimientoService $movimientoService,
         private readonly FinancialContextService $financialContextService,
-        private readonly RuleEngineService $ruleEngineService
+        private readonly RuleEngineService $ruleEngineService,
+        private readonly ChatMovimientoActionService $accionesMovimiento
     ) {}
 
     public function processChat(string $prompt, Cuenta $cuenta)
     {
+        // Respuesta a una modificación/eliminación que espera confirmación
+        // ("sí", "no" o el número de una opción): se resuelve sin Gemini.
+        $respuestaPendiente = $this->accionesMovimiento->resolverPendiente($prompt, $cuenta);
+
+        if ($respuestaPendiente !== null) {
+            return $respuestaPendiente;
+        }
+
         $categoriasValidas = Categoria::pluck('nombre')->toArray();
+        $hoy = Carbon::now();
+
+        $criteriosBusqueda = [
+            'tipo' => [
+                'type' => 'STRING',
+                'enum' => ['INGRESO', 'GASTO'],
+                'description' => 'Tipo del movimiento a buscar, si el usuario lo indica.',
+            ],
+            'categoria' => [
+                'type' => 'STRING',
+                'enum' => $categoriasValidas,
+                'description' => 'Categoría actual del movimiento a buscar.',
+            ],
+            'descripcion' => [
+                'type' => 'STRING',
+                'description' => 'Palabra clave para encontrar el movimiento (por ejemplo "super", "alquiler").',
+            ],
+            'monto' => [
+                'type' => 'NUMBER',
+                'description' => 'Monto actual registrado del movimiento a buscar (no el nuevo).',
+            ],
+            'fecha' => [
+                'type' => 'STRING',
+                'description' => 'Fecha del movimiento a buscar en formato YYYY-MM-DD.',
+            ],
+            'ultimo' => [
+                'type' => 'BOOLEAN',
+                'description' => 'true si el usuario se refiere al último movimiento registrado (por ejemplo "el último gasto").',
+            ],
+        ];
 
         $tools = [
             'functionDeclarations' => [
@@ -66,6 +105,40 @@ class AssistantService
                         'required' => ['monto'],
                     ],
                 ],
+                [
+                    'name' => 'modificar_movimiento',
+                    'description' => 'Corrige un movimiento ya registrado del usuario. Los criterios sirven para encontrarlo y los campos nuevo_* indican qué cambiar. Siempre se pide confirmación antes de aplicar el cambio.',
+                    'parameters' => [
+                        'type' => 'OBJECT',
+                        'properties' => $criteriosBusqueda + [
+                            'nuevo_monto' => [
+                                'type' => 'NUMBER',
+                                'description' => 'Monto correcto que debe quedar.',
+                            ],
+                            'nueva_categoria' => [
+                                'type' => 'STRING',
+                                'enum' => $categoriasValidas,
+                                'description' => 'Categoría correcta que debe quedar.',
+                            ],
+                            'nueva_descripcion' => [
+                                'type' => 'STRING',
+                                'description' => 'Descripción correcta que debe quedar.',
+                            ],
+                            'nueva_fecha' => [
+                                'type' => 'STRING',
+                                'description' => 'Fecha correcta en formato YYYY-MM-DD.',
+                            ],
+                        ],
+                    ],
+                ],
+                [
+                    'name' => 'eliminar_movimiento',
+                    'description' => 'Elimina (anula) un movimiento ya registrado del usuario. Los criterios sirven para encontrarlo. Siempre se pide confirmación antes de anularlo.',
+                    'parameters' => [
+                        'type' => 'OBJECT',
+                        'properties' => $criteriosBusqueda,
+                    ],
+                ],
             ],
         ];
 
@@ -80,6 +153,13 @@ class AssistantService
             .'ese monto; no lo configures por inferencia. '
             .'Usá registrar_movimiento solo si afirma que el gasto o ingreso ya ocurrió (por ejemplo "compré", '
             .'"ya gasté" o "pagué"). '
+            .'Si pide corregir, cambiar o editar un movimiento que ya registró (por ejemplo "me equivoqué, '
+            .'eran 5000", "cambiá la categoría del gasto del super"), usá modificar_movimiento: en los '
+            .'criterios poné los datos que identifican el movimiento tal como está registrado y en los '
+            .'campos nuevo_* solo lo que hay que cambiar. Nunca uses registrar_movimiento para una corrección. '
+            .'Si pide borrar, eliminar o anular un movimiento, usá eliminar_movimiento. '
+            .'Si se refiere al último movimiento, marcá ultimo en true. '
+            .'Hoy es '.$hoy->toDateString().'; convertí expresiones como "ayer" o "el lunes" a fechas YYYY-MM-DD. '
             .'Si te saluda o habla de temas fuera de las finanzas, respondé con calidez y recordale '
             .'sutilmente que estás para ayudarle con sus finanzas.';
 
@@ -104,6 +184,14 @@ class AssistantService
 
             if (($functionCall['name'] ?? null) === 'configurar_saldo_minimo') {
                 return $this->configurarSaldoMinimo($args, $cuenta);
+            }
+
+            if (($functionCall['name'] ?? null) === 'modificar_movimiento') {
+                return $this->accionesMovimiento->solicitarModificacion($args, $cuenta);
+            }
+
+            if (($functionCall['name'] ?? null) === 'eliminar_movimiento') {
+                return $this->accionesMovimiento->solicitarAnulacion($args, $cuenta);
             }
         }
         // Si no hubo function call, buscamos si Gemini generó una respuesta en texto

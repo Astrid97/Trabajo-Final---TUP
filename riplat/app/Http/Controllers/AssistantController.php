@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\IA\AssistantService;
+use App\Services\IA\ChatMovimientoActionService;
 use App\Services\IA\GeminiApiException;
 use Exception;
 use Illuminate\Http\Request;
@@ -12,7 +13,9 @@ use Illuminate\View\View;
 class AssistantController extends Controller
 {
     public function __construct(
-        private readonly AssistantService $assistantService) {}
+        private readonly AssistantService $assistantService,
+        private readonly ChatMovimientoActionService $accionesMovimiento
+    ) {}
 
     public function index(int $cuentaId): View
     {
@@ -97,6 +100,7 @@ class AssistantController extends Controller
         }
 
         $cuenta->mensajesChat()->delete();
+        $this->accionesMovimiento->cancelarPendiente($cuenta);
 
         return response()->json(['status' => 'ok']);
     }

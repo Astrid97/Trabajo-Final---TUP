@@ -31,7 +31,7 @@
     <div class="chat-thread" id="chat-thread">
         <div class="chat-message bot" data-welcome-message>
             <strong>Riplat IA</strong>
-            <p>Podés registrar movimientos, consultar si te alcanza para un gasto y configurar tu saldo mínimo por chat. Por ejemplo: “¿Puedo gastar $8000?” o “Configurá mi saldo mínimo en $400000”.</p>
+            <p>Podés registrar, corregir o eliminar movimientos, consultar si te alcanza para un gasto y configurar tu saldo mínimo por chat. Por ejemplo: “¿Puedo gastar $8000?”, “Me equivoqué, el último gasto eran $5000” o “Borrá el gasto del súper de ayer”.</p>
         </div>
 
         @foreach($mensajes as $msg)
@@ -79,7 +79,12 @@ document.addEventListener('DOMContentLoaded', () => {
         form.requestSubmit();
     });
 
-    const addMessage = (text, role = 'bot') => {
+    // Quita los botones de respuesta rápida de mensajes anteriores.
+    const clearQuickReplies = () => {
+        thread.querySelectorAll('.chat-quick-replies').forEach((node) => node.remove());
+    };
+
+    const addMessage = (text, role = 'bot', actions = []) => {
         const message = document.createElement('div');
         message.className = `chat-message ${role}`;
 
@@ -90,6 +95,26 @@ document.addEventListener('DOMContentLoaded', () => {
         content.textContent = text;
 
         message.append(author, content);
+
+        // Confirmar / Cancelar o elegir una opción al modificar o eliminar.
+        if (Array.isArray(actions) && actions.length) {
+            const replies = document.createElement('div');
+            replies.className = 'chat-quick-replies';
+
+            actions.forEach((action) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'chat-quick-reply';
+                button.textContent = action.label;
+                button.addEventListener('click', () => {
+                    input.value = action.mensaje;
+                    form.requestSubmit();
+                });
+                replies.append(button);
+            });
+
+            message.append(replies);
+        }
 
         thread.appendChild(message);
         thread.scrollTop = thread.scrollHeight;
@@ -147,6 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        clearQuickReplies();
         addMessage(mensaje, 'user');
         input.value = '';
 
@@ -169,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(data.message || 'No se pudo contactar con la IA.');
             }
 
-            addMessage(data.message || 'Recibí tu solicitud.');
+            addMessage(data.message || 'Recibí tu solicitud.', 'bot', data.acciones);
         } catch (error) {
             if (error instanceof TypeError) {
                 // fetch falla con TypeError cuando no hay red.
