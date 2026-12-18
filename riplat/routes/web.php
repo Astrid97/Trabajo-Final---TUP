@@ -102,4 +102,6 @@ Route::middleware('auth')->group(function (): void {
         ->name('movimientos.store');
     Route::put('/movimientos/{id}', [MovimientoController::class, 'update'])
         ->name('movimientos.update');
+    Route::delete('/movimientos/{id}', [MovimientoController::class, 'destroy'])
+        ->name('movimientos.destroy');
 });

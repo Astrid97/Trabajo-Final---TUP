@@ -55,6 +55,15 @@ class MovimientoService
         }
     }
 
+    /**
+     * "Eliminar" un movimiento lo deja ANULADO: deja de contar para el
+     * saldo y los graficos, pero se conserva en el historial.
+     */
+    public function anularMovimiento(int $id): Movimiento
+    {
+        return $this->corregirMovimiento($id, ['estado' => 'ANULADO']);
+    }
+
     public function corregirMovimiento(int $id, array $datos): Movimiento
     {
         return DB::transaction(function () use ($id, $datos) {

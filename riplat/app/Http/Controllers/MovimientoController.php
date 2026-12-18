@@ -9,6 +9,7 @@ use App\Services\MovimientoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class MovimientoController extends Controller
@@ -73,18 +74,65 @@ class MovimientoController extends Controller
             );
     }
 
+    public function destroy(Request $request, int $id)
+    {
+        $cuenta = $request->user()->cuenta;
+        abort_unless($cuenta, 403);
+        $movimiento = $cuenta->movimientos()->findOrFail($id);
+
+        $yaAnulado = $movimiento->estado === 'ANULADO';
+
+        if (! $yaAnulado) {
+            $movimiento = $this->movimientoService->anularMovimiento($id);
+        }
+
+        $mensaje = $yaAnulado
+            ? 'Ese movimiento ya estaba eliminado.'
+            : 'Movimiento eliminado. Ya no cuenta para tu saldo.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $mensaje,
+                'data' => $movimiento,
+            ]);
+        }
+
+        return redirect()
+            ->route('movimientos.index', $cuenta->id)
+            ->with('success', $mensaje);
+    }
+
     public function update(
         UpdateMovimientoRequest $request,
         int $id
     ): JsonResponse {
         $cuenta = $request->user()->cuenta;
         abort_unless($cuenta, 403);
-        $cuenta->movimientos()->findOrFail($id);
+        $actual = $cuenta->movimientos()->findOrFail($id);
+        $datos = $request->validated();
+
+        if ($actual->estado === 'ANULADO') {
+            throw ValidationException::withMessages([
+                'estado' => 'Un movimiento anulado no se puede editar.',
+            ]);
+        }
+
+        // La categoría tiene que corresponder al tipo que va a quedar.
+        $tipoFinal = $datos['tipo'] ?? $actual->tipo;
+        $categoriaFinal = Categoria::find($datos['categoria_id'] ?? $actual->categoria_id);
+
+        if ($categoriaFinal && $categoriaFinal->tipo !== $tipoFinal) {
+            throw ValidationException::withMessages([
+                'categoria_id' => "La categoría {$categoriaFinal->nombre} no corresponde a un "
+                    .($tipoFinal === 'INGRESO' ? 'ingreso' : 'gasto').'.',
+            ]);
+        }
 
         $movimiento = $this->movimientoService
             ->corregirMovimiento(
                 $id,
-                $request->validated()
+                $datos
             );
 
         return response()->json([

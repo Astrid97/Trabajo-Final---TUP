@@ -74,7 +74,7 @@
 
         @forelse($movimientos as $movimiento)
 
-            <div class="movement">
+            <div class="movement {{ $movimiento->estado === 'ANULADO' ? 'is-cancelled' : '' }}">
 
                 <div class="movement-left">
 
@@ -131,6 +131,40 @@
                         <small class="movement-status">
                             Anulado
                         </small>
+                    @else
+                        <div class="movement-actions">
+                        <button
+                            type="button"
+                            class="movement-action movement-edit"
+                            aria-label="Editar {{ $movimiento->descripcion ?? $movimiento->categoria->nombre }}"
+                            title="Editar movimiento"
+                            data-update-url="{{ route('movimientos.update', $movimiento->id) }}"
+                            data-tipo="{{ $movimiento->tipo }}"
+                            data-categoria-id="{{ $movimiento->categoria_id }}"
+                            data-monto="{{ (float) $movimiento->monto }}"
+                            data-fecha="{{ $movimiento->fecha->format('Y-m-d') }}"
+                            data-descripcion="{{ $movimiento->descripcion }}"
+                        >
+                            <i data-lucide="pencil" aria-hidden="true"></i>
+                        </button>
+                        <form
+                            method="POST"
+                            action="{{ route('movimientos.destroy', $movimiento->id) }}"
+                            class="movement-delete-form"
+                            data-movement-label="{{ $movimiento->tipo === 'INGRESO' ? 'el ingreso' : 'el gasto' }} de $ {{ number_format($movimiento->monto, 0, ',', '.') }} ({{ $movimiento->descripcion ?? $movimiento->categoria->nombre }})"
+                        >
+                            @csrf
+                            @method('DELETE')
+                            <button
+                                type="submit"
+                                class="movement-action movement-delete"
+                                aria-label="Eliminar {{ $movimiento->descripcion ?? $movimiento->categoria->nombre }}"
+                                title="Eliminar movimiento"
+                            >
+                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                        </div>
                     @endif
 
                 </div>
@@ -182,7 +216,7 @@
         <div class="modal-header">
 
             <div>
-                <p class="eyebrow">
+                <p class="eyebrow" id="movement-modal-eyebrow">
                     Carga manual
                 </p>
 
@@ -203,7 +237,7 @@
         </div>
 
 
-        <p class="modal-description">
+        <p class="modal-description" id="movement-modal-description">
             Ingresá los datos del movimiento que querés registrar.
         </p>
 
@@ -486,6 +520,163 @@ typeSelect.addEventListener(
 );
 
 filterCategories();
+
+
+/* EDITAR MOVIMIENTOS (reutiliza el modal de carga) */
+
+const movementForm = document.getElementById('movement-form');
+const modalTitle = document.getElementById('movement-modal-title');
+const modalEyebrow = document.getElementById('movement-modal-eyebrow');
+const modalDescription = document.getElementById('movement-modal-description');
+const movementFormError = document.getElementById('movement-form-error');
+
+const createTexts = {
+    eyebrow: modalEyebrow.textContent.trim(),
+    title: modalTitle.textContent.trim(),
+    description: modalDescription.textContent.trim(),
+    submit: submitButton.textContent.trim(),
+};
+
+let editingUrl = null;
+
+function showMovementError(message) {
+    movementFormError.textContent = message || '';
+    movementFormError.hidden = !message;
+}
+
+function setModalTexts(texts) {
+    modalEyebrow.textContent = texts.eyebrow;
+    modalTitle.textContent = texts.title;
+    modalDescription.textContent = texts.description;
+    submitButton.textContent = texts.submit;
+}
+
+function setCreateMode() {
+    editingUrl = null;
+    movementForm.reset();
+    filterCategories();
+    showMovementError('');
+    setModalTexts(createTexts);
+}
+
+function setEditMode(button) {
+    editingUrl = button.dataset.updateUrl;
+    showMovementError('');
+
+    typeSelect.value = button.dataset.tipo;
+    filterCategories();
+    categorySelect.value = button.dataset.categoriaId;
+    document.getElementById('monto').value = button.dataset.monto;
+    document.getElementById('fecha').value = button.dataset.fecha;
+    document.getElementById('descripcion').value = button.dataset.descripcion || '';
+
+    setModalTexts({
+        eyebrow: 'Edición',
+        title: 'Editar movimiento',
+        description: 'Corregí los datos del movimiento y guardá los cambios.',
+        submit: 'Guardar cambios',
+    });
+}
+
+// El botón "+" siempre abre el modal en modo carga.
+openButton.addEventListener('click', () => {
+    if (editingUrl) {
+        setCreateMode();
+    }
+});
+
+document.querySelectorAll('.movement-edit').forEach((button) => {
+    button.addEventListener('click', () => {
+        if (!navigator.onLine) {
+            window.RiplatOffline?.notify('Necesitás conexión para editar un movimiento.', { tone: 'offline' });
+            return;
+        }
+
+        setEditMode(button);
+        openModal();
+    });
+});
+
+// Se registra antes que el envío de carga: en modo edición lo reemplaza.
+movementForm.addEventListener('submit', async (event) => {
+    if (!editingUrl) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    showMovementError('');
+
+    if (!navigator.onLine) {
+        showMovementError('Necesitás conexión para guardar los cambios.');
+        return;
+    }
+
+    const data = Object.fromEntries(new FormData(movementForm).entries());
+    const label = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Guardando…';
+
+    try {
+        const response = await fetch(editingUrl, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            },
+            body: JSON.stringify({
+                tipo: data.tipo,
+                categoria_id: Number(data.categoria_id),
+                monto: Number(data.monto),
+                fecha: data.fecha,
+                descripcion: data.descripcion || null,
+            }),
+        });
+
+        if (response.ok) {
+            window.RiplatOffline?.flashAfterReload('Movimiento actualizado.');
+            window.location.reload();
+            return;
+        }
+
+        const body = await response.json().catch(() => null);
+        const errors = body?.errors ? Object.values(body.errors).flat() : [];
+
+        showMovementError(
+            errors.length
+                ? errors.join(' ')
+                : (response.status === 419
+                    ? 'Tu sesión venció. Recargá la página e iniciá sesión de nuevo.'
+                    : 'No pudimos guardar los cambios. Intentá de nuevo.')
+        );
+    } catch {
+        showMovementError('No pudimos contactar al servidor. Revisá tu conexión e intentá de nuevo.');
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = label;
+    }
+});
+
+
+/* ELIMINAR (ANULAR) MOVIMIENTOS */
+
+document.querySelectorAll('.movement-delete-form').forEach((deleteForm) => {
+    deleteForm.addEventListener('submit', (event) => {
+        if (!navigator.onLine) {
+            event.preventDefault();
+            window.RiplatOffline?.notify('Necesitás conexión para eliminar un movimiento.', { tone: 'offline' });
+            return;
+        }
+
+        const label = deleteForm.dataset.movementLabel || 'este movimiento';
+
+        if (!confirm(`¿Eliminar ${label}? Va a dejar de contar para tu saldo y quedará como "Anulado" en el historial.`)) {
+            event.preventDefault();
+        }
+    });
+});
 
 
 /* CARGA OFFLINE-FIRST: todo movimiento pasa por la cola local */

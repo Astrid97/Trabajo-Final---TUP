@@ -199,7 +199,7 @@ class ChatMovimientoActionService
         }
 
         if ($pendiente['accion'] === self::ACCION_ANULAR) {
-            $this->movimientoService->corregirMovimiento($movimiento->id, ['estado' => 'ANULADO']);
+            $this->movimientoService->anularMovimiento($movimiento->id);
 
             return [
                 'status' => 'success',
