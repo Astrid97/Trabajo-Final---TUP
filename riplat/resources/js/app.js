@@ -1,8 +1,8 @@
 import './bootstrap';
-import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff } from 'lucide';
+import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download } from 'lucide';
 import { ArcElement, Chart, DoughnutController, Tooltip } from 'chart.js';
 
-createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff } });
+createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download } });
 
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
 	const targetId = button.dataset.passwordToggle;
@@ -27,6 +27,57 @@ document.querySelectorAll('[data-password-toggle]').forEach((button) => {
 		}
 	});
 });
+
+const pwaInstallControl = document.getElementById('pwa-install-control');
+const pwaInstallButton = document.getElementById('pwa-install-button');
+const pwaInstallHelp = document.getElementById('pwa-install-help');
+let pendingInstallPrompt = null;
+
+if (pwaInstallControl && pwaInstallButton && pwaInstallHelp) {
+	const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+	const updateInstallControl = () => {
+		pwaInstallControl.hidden = standaloneQuery.matches
+			|| window.navigator.standalone === true;
+	};
+
+	updateInstallControl();
+	standaloneQuery.addEventListener('change', updateInstallControl);
+
+	window.addEventListener('beforeinstallprompt', (event) => {
+		event.preventDefault();
+		pendingInstallPrompt = event;
+		pwaInstallHelp.hidden = true;
+		pwaInstallButton.querySelector('span').textContent = 'Instalar app';
+	});
+
+	window.addEventListener('appinstalled', () => {
+		pendingInstallPrompt = null;
+		pwaInstallControl.hidden = true;
+	});
+
+	pwaInstallButton.addEventListener('click', async () => {
+		if (!pendingInstallPrompt) {
+			pwaInstallHelp.textContent = 'En Chrome o Edge, abrí el menú ⋮ y elegí “Instalar Riplat” o “Instalar esta página como aplicación”.';
+			pwaInstallHelp.hidden = false;
+			return;
+		}
+
+		await pendingInstallPrompt.prompt();
+		await pendingInstallPrompt.userChoice;
+		pendingInstallPrompt = null;
+	});
+}
+
+if ('serviceWorker' in navigator) {
+	window.addEventListener('load', () => {
+		navigator.serviceWorker.register('/sw.js', {
+			scope: '/',
+			updateViaCache: 'none',
+		}).catch((error) => {
+			console.error('No se pudo registrar el service worker de Riplat.', error);
+		});
+	});
+}
 
 Chart.register(ArcElement, DoughnutController, Tooltip);
 
