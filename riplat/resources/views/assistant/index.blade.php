@@ -128,12 +128,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const offlineChatMessage = 'Estás sin conexión y el asistente necesita internet. '
+        + 'Si querés registrar un movimiento, cargalo desde Movimientos: '
+        + 'queda guardado y se envía cuando vuelva la conexión.';
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         const mensaje = input.value.trim();
 
         if (!mensaje) {
+            return;
+        }
+
+        if (!navigator.onLine) {
+            // El chat depende de Gemini: no se encola, el texto queda en el campo.
+            addMessage(offlineChatMessage, 'bot');
             return;
         }
 
@@ -161,6 +171,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             addMessage(data.message || 'Recibí tu solicitud.');
         } catch (error) {
+            if (error instanceof TypeError) {
+                // fetch falla con TypeError cuando no hay red.
+                input.value = mensaje;
+                addMessage(offlineChatMessage, 'bot');
+                return;
+            }
+
             addMessage(error.message || 'Ocurrió un error con el asistente.', 'bot');
         }
     });

@@ -20,6 +20,7 @@ class Movimiento extends Model
         'fecha',
         'descripcion',
         'estado',
+        'client_uuid',
     ];
 
     protected function casts(): array

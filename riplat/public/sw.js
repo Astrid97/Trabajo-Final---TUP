@@ -1,7 +1,9 @@
-const CACHE_NAME = 'riplat-static-v2';
+const CACHE_NAME = 'riplat-static-v3';
+const SYNC_TAG = 'riplat-sync-movimientos';
 const OFFLINE_URL = '/offline.html';
 const STATIC_ASSET_PREFIXES = ['/build/assets/'];
 const STATIC_ASSETS = new Set([
+    '/offline-queue.js',
     '/images/riplat-logo-light.jpg',
     '/pwa-icon-192.png',
     '/pwa-icon-512.png',
@@ -9,6 +11,7 @@ const STATIC_ASSETS = new Set([
 ]);
 const PRECACHE_URLS = [
     OFFLINE_URL,
+    '/offline-queue.js',
     '/manifest.webmanifest',
     '/pwa-icon-192.png',
     '/pwa-icon-512.png',
@@ -75,5 +78,27 @@ self.addEventListener('fetch', (event) => {
 
             return response;
         })
+    );
+});
+
+/*
+ * Background Sync: cuando el navegador detecta que volvio la conexion,
+ * dispara este evento. La cola vive en LocalStorage (inaccesible desde el
+ * service worker), asi que se pide a las pestanas abiertas de Riplat que
+ * la envien. Si no hay ninguna abierta, se sincroniza al volver a abrir
+ * la app (el script de la pagina sincroniza al cargar).
+ */
+self.addEventListener('sync', (event) => {
+    if (event.tag !== SYNC_TAG) {
+        return;
+    }
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+            .then((clients) => {
+                clients.forEach((client) => {
+                    client.postMessage({ type: 'riplat:sync-queue' });
+                });
+            })
     );
 });

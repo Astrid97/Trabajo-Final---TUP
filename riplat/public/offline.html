@@ -8,20 +8,208 @@
     <style>
         :root { color-scheme: light; font-family: "Avenir Next", system-ui, sans-serif; color: #15202b; background: #eef4f4; }
         * { box-sizing: border-box; }
-        body { min-height: 100vh; display: grid; place-items: center; margin: 0; padding: 24px; }
-        main { width: min(100%, 440px); padding: 32px; border: 1px solid #e6ecef; border-radius: 18px; background: #fff; box-shadow: 0 12px 28px rgba(7, 17, 28, .06); }
+        body { min-height: 100vh; display: grid; place-items: center; margin: 0; padding: 24px 16px; }
+        main { width: min(100%, 460px); padding: 28px; border: 1px solid #e6ecef; border-radius: 18px; background: #fff; box-shadow: 0 12px 28px rgba(7, 17, 28, .06); }
         img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; }
-        h1 { margin: 24px 0 8px; font-size: 1.6rem; }
+        h1 { margin: 20px 0 8px; font-size: 1.5rem; }
+        h2 { margin: 0 0 12px; font-size: 1.05rem; }
         p { margin: 0; color: #71808e; line-height: 1.55; }
-        button { margin-top: 24px; padding: 13px 18px; border: 0; border-radius: 10px; background: #11cec7; color: #07111c; font: inherit; font-weight: 700; cursor: pointer; }
+        [hidden] { display: none !important; }
+        .section { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e6ecef; }
+        form { display: grid; gap: 12px; }
+        label { display: grid; gap: 6px; font-size: .82rem; font-weight: 700; color: #15202b; }
+        input, select { width: 100%; padding: 11px 12px; border: 1px solid #e6ecef; border-radius: 10px; background: #fff; color: #15202b; font: inherit; font-size: .92rem; }
+        input:focus, select:focus { outline: none; border-color: #08aaa5; box-shadow: 0 0 0 3px rgba(17, 206, 199, .14); }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        button { padding: 13px 18px; border: 0; border-radius: 10px; background: #11cec7; color: #07111c; font: inherit; font-weight: 700; cursor: pointer; }
+        button.secondary { background: #fff; border: 1px solid #e6ecef; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+        .notice { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #e4f7f0; color: #159b75; font-size: .85rem; }
+        .notice.is-error { background: #fbeaea; color: #d65757; }
+        ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+        li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #e6ecef; border-radius: 10px; font-size: .85rem; }
+        li small { display: block; color: #71808e; }
+        .income { color: #159b75; font-weight: 700; white-space: nowrap; }
+        .expense { color: #d65757; font-weight: 700; white-space: nowrap; }
+        @media (max-width: 420px) { main { padding: 22px; } .row { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
     <main>
         <img src="/pwa-icon-192.png" alt="Riplat">
         <h1>No hay conexión</h1>
-        <p>Conectate a internet para consultar tus datos financieros. Riplat no guarda información financiera privada en este dispositivo.</p>
-        <button type="button" onclick="location.reload()">Reintentar</button>
+        <p id="offline-copy">Conectate a internet para consultar tus datos financieros. Riplat no guarda tus saldos ni tu historial en este dispositivo.</p>
+
+        <section class="section" id="offline-form-section" hidden>
+            <h2>Cargar un movimiento</h2>
+            <p>Queda guardado en este dispositivo y se envía a tu cuenta cuando vuelva internet.</p>
+
+            <form id="offline-form" style="margin-top: 14px;">
+                <div class="row">
+                    <label>Tipo
+                        <select name="tipo" id="offline-tipo" required>
+                            <option value="">Seleccionar</option>
+                            <option value="INGRESO">Ingreso</option>
+                            <option value="GASTO">Gasto</option>
+                        </select>
+                    </label>
+                    <label>Categoría
+                        <select name="categoria_id" id="offline-categoria" required>
+                            <option value="">Seleccionar</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="row">
+                    <label>Monto
+                        <input name="monto" type="number" min="0.01" step="0.01" placeholder="30000" required>
+                    </label>
+                    <label>Fecha
+                        <input name="fecha" id="offline-fecha" type="date" required>
+                    </label>
+                </div>
+                <label>Descripción
+                    <input name="descripcion" type="text" maxlength="255" placeholder="Ej: Supermercado">
+                </label>
+                <button type="submit">Guardar sin conexión</button>
+            </form>
+            <p class="notice" id="offline-notice" role="status" hidden></p>
+        </section>
+
+        <section class="section" id="offline-pending-section" hidden>
+            <h2 id="offline-pending-title">Pendientes de enviar</h2>
+            <ul id="offline-pending-list"></ul>
+        </section>
+
+        <div class="actions">
+            <button type="button" id="offline-retry">Reintentar</button>
+        </div>
     </main>
+
+    <script src="/offline-queue.js"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        var queue = window.RiplatOfflineQueue;
+        var retry = document.getElementById('offline-retry');
+
+        retry.addEventListener('click', function () {
+            window.location.reload();
+        });
+
+        // Al volver la conexion se recarga la pagina real, que es la que
+        // tiene la sesion y el token CSRF para enviar la cola.
+        window.addEventListener('online', function () {
+            window.location.reload();
+        });
+
+        if (!queue) {
+            return;
+        }
+
+        var context = queue.getContext();
+
+        if (!context || !context.cuentaId || !context.categorias || !context.categorias.length) {
+            return;
+        }
+
+        var tipo = document.getElementById('offline-tipo');
+        var categoria = document.getElementById('offline-categoria');
+        var fecha = document.getElementById('offline-fecha');
+        var form = document.getElementById('offline-form');
+        var notice = document.getElementById('offline-notice');
+        var pendingSection = document.getElementById('offline-pending-section');
+        var pendingList = document.getElementById('offline-pending-list');
+        var names = {};
+        var money = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+
+        document.getElementById('offline-form-section').hidden = false;
+        document.getElementById('offline-copy').textContent =
+            'Podés seguir cargando movimientos. Para ver tu saldo e historial necesitás conexión.';
+
+        context.categorias.forEach(function (cat) {
+            names[cat.id] = cat.nombre;
+            var option = document.createElement('option');
+            option.value = cat.id;
+            option.textContent = cat.nombre;
+            option.dataset.tipo = cat.tipo;
+            categoria.appendChild(option);
+        });
+
+        function filterCategories() {
+            Array.prototype.forEach.call(categoria.options, function (option) {
+                if (option.value) {
+                    option.hidden = tipo.value !== '' && option.dataset.tipo !== tipo.value;
+                }
+            });
+
+            var selected = categoria.options[categoria.selectedIndex];
+            if (selected && selected.value && selected.hidden) {
+                categoria.value = '';
+            }
+        }
+
+        function formatDate(iso) {
+            var parts = String(iso).split('-');
+            return parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : iso;
+        }
+
+        function renderPending() {
+            var items = queue.forAccount(context.cuentaId);
+            pendingSection.hidden = items.length === 0;
+            pendingList.innerHTML = '';
+
+            items.forEach(function (item) {
+                var li = document.createElement('li');
+                var left = document.createElement('div');
+                var title = document.createElement('strong');
+                var meta = document.createElement('small');
+                var amount = document.createElement('span');
+                var isIncome = item.datos.tipo === 'INGRESO';
+
+                title.textContent = item.datos.descripcion || names[item.datos.categoria_id] || 'Movimiento';
+                meta.textContent = (names[item.datos.categoria_id] || '') + ' · ' + formatDate(item.datos.fecha)
+                    + (item.estado === 'rechazado' ? ' · Rechazado' : '');
+                amount.className = isIncome ? 'income' : 'expense';
+                amount.textContent = (isIncome ? '+ ' : '- ') + '$ ' + money.format(item.datos.monto);
+
+                left.appendChild(title);
+                left.appendChild(meta);
+                li.appendChild(left);
+                li.appendChild(amount);
+                pendingList.appendChild(li);
+            });
+        }
+
+        tipo.addEventListener('change', filterCategories);
+        fecha.value = queue.todayIso();
+        window.addEventListener(queue.CHANGE_EVENT, renderPending);
+        window.addEventListener('storage', renderPending);
+        renderPending();
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            var data = {};
+            new FormData(form).forEach(function (value, key) {
+                data[key] = value;
+            });
+
+            var item = queue.enqueue(context.cuentaId, data);
+
+            notice.hidden = false;
+            notice.classList.toggle('is-error', !item);
+            notice.textContent = item
+                ? 'Guardado. Se enviará a tu cuenta cuando vuelva la conexión.'
+                : 'No se pudo guardar: el navegador no permite almacenamiento local.';
+
+            if (item) {
+                form.reset();
+                fecha.value = queue.todayIso();
+                filterCategories();
+            }
+        });
+    })();
+    </script>
 </body>
 </html>

@@ -50,11 +50,16 @@ class MovimientoController extends Controller
             );
 
         if ($request->expectsJson()) {
+            $creado = $movimiento->wasRecentlyCreated;
+
             return response()->json([
                 'status' => 'success',
-                'message' => 'Movimiento registrado con éxito.',
+                'message' => $creado
+                    ? 'Movimiento registrado con éxito.'
+                    : 'El movimiento ya estaba registrado.',
+                'duplicado' => !$creado,
                 'data' => $movimiento,
-            ], Response::HTTP_CREATED);
+            ], $creado ? Response::HTTP_CREATED : Response::HTTP_OK);
         }
 
         return redirect()

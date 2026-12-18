@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Movimiento;
 use App\Repositories\Contracts\MovimientoRepositoryInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 class MovimientoService
@@ -13,16 +14,45 @@ class MovimientoService
         protected MovimientoRepositoryInterface $movimientoRepository
     ) {}
 
+    /**
+     * Registra un movimiento. Si llega un client_uuid ya usado en la cuenta
+     * (reintento de la cola offline), devuelve el movimiento existente en
+     * lugar de duplicarlo; wasRecentlyCreated indica si se creo uno nuevo.
+     */
     public function registrarMovimiento(array $datos): Movimiento
     {
-        return DB::transaction(function () use ($datos) {
+        $clientUuid = $datos['client_uuid'] ?? null;
 
-            $datos['fecha'] = $datos['fecha'] ?? now()->toDateString();
-            
-            $datos['estado'] = $datos['estado'] ?? 'CONFIRMADO';
+        if ($clientUuid) {
+            $existente = $this->movimientoRepository
+                ->buscarPorClientUuid((int) $datos['cuenta_id'], $clientUuid);
 
-            return $this->movimientoRepository->crear($datos);
-        });
+            if ($existente) {
+                return $existente;
+            }
+        }
+
+        try {
+            return DB::transaction(function () use ($datos) {
+
+                $datos['fecha'] = $datos['fecha'] ?? now()->toDateString();
+
+                $datos['estado'] = $datos['estado'] ?? 'CONFIRMADO';
+
+                return $this->movimientoRepository->crear($datos);
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // Dos envios simultaneos con el mismo client_uuid: gana el primero.
+            $existente = $clientUuid
+                ? $this->movimientoRepository->buscarPorClientUuid((int) $datos['cuenta_id'], $clientUuid)
+                : null;
+
+            if (!$existente) {
+                throw $exception;
+            }
+
+            return $existente;
+        }
     }
 
     public function corregirMovimiento(int $id, array $datos): Movimiento

@@ -24,6 +24,8 @@
 
     <title>@yield('title', 'Riplat')</title>
 
+    <script type="application/json" id="riplat-offline-context">@json($offlineContext)</script>
+    <script src="{{ asset('offline-queue.js') }}" defer></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     
 </head>
@@ -137,6 +139,11 @@
     </a>
 
 </nav>
+<div class="connection-status" id="connection-status" role="status" aria-live="polite" hidden>
+    <span class="connection-status-dot" aria-hidden="true"></span>
+    <span class="connection-status-text" id="connection-status-text"></span>
+    <button type="button" class="connection-status-action" id="connection-status-action" hidden></button>
+</div>
 @include('components.pwa-install')
 @stack('scripts')
 </body>

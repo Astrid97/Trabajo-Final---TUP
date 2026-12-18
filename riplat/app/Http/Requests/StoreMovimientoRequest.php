@@ -48,6 +48,11 @@ class StoreMovimientoRequest extends FormRequest
                 'string',
                 'in:CONFIRMADO,ANULADO',
             ],
+
+            'client_uuid' => [
+                'nullable',
+                'uuid',
+            ],
         ];
     }
 }

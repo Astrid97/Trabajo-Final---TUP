@@ -17,6 +17,13 @@ class MovimientoRepository implements MovimientoRepositoryInterface
         return Movimiento::find($id);
     }
 
+    public function buscarPorClientUuid(int $cuentaId, string $clientUuid): ?Movimiento
+    {
+        return Movimiento::where('cuenta_id', $cuentaId)
+            ->where('client_uuid', $clientUuid)
+            ->first();
+    }
+
     public function actualizar(Movimiento $movimiento, array $datos): Movimiento
     {
         $movimiento->update($datos);

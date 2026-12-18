@@ -2620,3 +2620,195 @@ body.modal-open {
 .chat-clear-button[hidden] {
     display: none;
 }
+/* OFFLINE-FIRST: estado de conexión y movimientos pendientes */
+
+.connection-status {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 10px 14px;
+    border: 1px solid var(--riplat-border);
+    border-radius: 999px;
+    background: var(--riplat-card);
+    color: var(--riplat-text);
+    box-shadow: var(--shadow);
+    font-size: 0.82rem;
+    font-weight: 600;
+    transform: translateX(-50%);
+}
+
+.connection-status[hidden] {
+    display: none;
+}
+
+.connection-status-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--riplat-primary-dark);
+}
+
+.connection-status[data-tone="offline"] .connection-status-dot {
+    background: var(--riplat-muted);
+}
+
+.connection-status[data-tone="warning"] .connection-status-dot {
+    background: #e2a23b;
+}
+
+.connection-status[data-tone="success"] .connection-status-dot {
+    background: var(--income);
+}
+
+.connection-status-action {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--riplat-primary-soft);
+    color: var(--riplat-dark);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.connection-status-action:hover {
+    background: var(--riplat-primary);
+}
+
+.connection-status-action[hidden] {
+    display: none;
+}
+
+.pending-movements {
+    flex-shrink: 0;
+    display: grid;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding: 18px 20px;
+    border: 1px dashed var(--riplat-primary-dark);
+    border-radius: 18px;
+    background: var(--riplat-primary-soft);
+}
+
+.pending-movements[hidden] {
+    display: none;
+}
+
+.pending-movements-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pending-movements-header h3 {
+    color: var(--riplat-dark);
+    font-size: 1rem;
+}
+
+.pending-retry {
+    width: auto;
+    padding: 8px 14px;
+    font-size: 0.78rem;
+}
+
+.pending-retry[hidden] {
+    display: none;
+}
+
+.pending-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pending-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--riplat-card);
+}
+
+.pending-item strong {
+    color: var(--riplat-dark);
+    font-size: 0.88rem;
+}
+
+.pending-item p {
+    color: var(--riplat-muted);
+    font-size: 0.78rem;
+}
+
+.pending-item .pending-error {
+    margin-top: 4px;
+    color: var(--expense);
+}
+
+.pending-side {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.pending-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--riplat-primary-soft);
+    color: var(--riplat-primary-dark);
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.pending-badge.is-rejected {
+    background: var(--expense-soft);
+    color: var(--expense);
+}
+
+.pending-discard {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--riplat-muted);
+    font: inherit;
+    font-size: 0.74rem;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.pending-discard:hover {
+    color: var(--expense);
+}
+
+.modal-form-error[hidden] {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .connection-status {
+        top: 10px;
+        border-radius: 14px;
+    }
+
+    .pending-movements {
+        padding: 16px;
+    }
+
+    .pending-item {
+        align-items: flex-start;
+    }
+}

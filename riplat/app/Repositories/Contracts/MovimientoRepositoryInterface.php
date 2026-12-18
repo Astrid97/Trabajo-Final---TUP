@@ -10,5 +10,7 @@ interface MovimientoRepositoryInterface
 
     public function buscarPorId(int $id): ?Movimiento;
 
+    public function buscarPorClientUuid(int $cuentaId, string $clientUuid): ?Movimiento;
+
     public function actualizar(Movimiento $movimiento, array $datos): Movimiento;
 }

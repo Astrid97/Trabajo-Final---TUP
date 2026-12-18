@@ -34,6 +34,28 @@
 @endif
 
 
+{{-- MOVIMIENTOS CARGADOS SIN CONEXIÓN (los completa offline-queue.js) --}}
+<section
+    class="pending-movements"
+    id="pending-movements"
+    aria-labelledby="pending-movements-title"
+    hidden
+>
+    <div class="pending-movements-header">
+        <div>
+            <p class="eyebrow">Sin sincronizar</p>
+            <h3 id="pending-movements-title">Guardados en este dispositivo</h3>
+        </div>
+
+        <button type="button" class="secondary-button pending-retry" id="pending-retry">
+            Enviar ahora
+        </button>
+    </div>
+
+    <ul class="pending-list" id="pending-list"></ul>
+</section>
+
+
 <section class="panel">
 
     <div class="panel-header">
@@ -186,12 +208,20 @@
         </p>
 
 
+        <div class="alert-error modal-form-error" id="movement-form-error" role="alert" hidden></div>
+
         <form
             action="{{ route('movimientos.store') }}"
             method="POST"
             class="movement-form"
+            id="movement-form"
         >
             @csrf
+            <input
+                type="hidden"
+                name="client_uuid"
+                value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}"
+            >
 
             <div class="form-field">
 
@@ -456,6 +486,161 @@ typeSelect.addEventListener(
 );
 
 filterCategories();
+
+
+/* CARGA OFFLINE-FIRST: todo movimiento pasa por la cola local */
+
+const queue = window.RiplatOfflineQueue;
+const offline = window.RiplatOffline;
+const form = document.getElementById('movement-form');
+const formError = document.getElementById('movement-form-error');
+const uuidInput = form.querySelector('input[name="client_uuid"]');
+const pendingSection = document.getElementById('pending-movements');
+const pendingList = document.getElementById('pending-list');
+const retryButton = document.getElementById('pending-retry');
+const submitLabel = submitButton.textContent.trim();
+
+const categoryNames = new Map(
+    Array.from(categorySelect.options)
+        .filter((option) => option.value)
+        .map((option) => [Number(option.value), option.textContent.trim()])
+);
+
+const moneyFormat = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+
+function formatDate(isoDate) {
+    const [year, month, day] = String(isoDate).split('-');
+    return day && month && year ? `${day}/${month}/${year}` : isoDate;
+}
+
+function showFormError(message) {
+    formError.textContent = message;
+    formError.hidden = !message;
+}
+
+function resetForm() {
+    form.reset();
+    document.getElementById('fecha').value = queue.todayIso();
+    uuidInput.value = queue.uuid();
+    filterCategories();
+    showFormError('');
+}
+
+function renderPending() {
+    if (!queue || !offline || !offline.cuentaId) {
+        return;
+    }
+
+    const items = queue.forAccount(offline.cuentaId);
+    pendingSection.hidden = items.length === 0;
+    retryButton.hidden = !navigator.onLine
+        || !items.some((item) => item.estado === 'pendiente');
+    pendingList.replaceChildren();
+
+    items.forEach((item) => {
+        const isIncome = item.datos.tipo === 'INGRESO';
+        const category = categoryNames.get(item.datos.categoria_id) || 'Categoría';
+
+        const row = document.createElement('li');
+        row.className = 'pending-item';
+
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = item.datos.descripcion || category;
+        const meta = document.createElement('p');
+        meta.textContent = `${category} · ${formatDate(item.datos.fecha)}`;
+        info.append(title, meta);
+
+        if (item.estado === 'rechazado') {
+            const error = document.createElement('p');
+            error.className = 'pending-error';
+            error.textContent = item.error || 'El servidor rechazó este movimiento.';
+            info.append(error);
+        }
+
+        const side = document.createElement('div');
+        side.className = 'pending-side';
+
+        const amount = document.createElement('strong');
+        amount.className = isIncome ? 'amount-income' : 'amount-expense';
+        amount.textContent = `${isIncome ? '+' : '-'} $ ${moneyFormat.format(item.datos.monto)}`;
+
+        const badge = document.createElement('small');
+        badge.className = `pending-badge ${item.estado === 'rechazado' ? 'is-rejected' : ''}`;
+        badge.textContent = item.estado === 'rechazado' ? 'Rechazado' : 'Pendiente';
+
+        const discard = document.createElement('button');
+        discard.type = 'button';
+        discard.className = 'pending-discard';
+        discard.textContent = 'Descartar';
+        discard.addEventListener('click', () => {
+            if (confirm('¿Descartar este movimiento? No se va a registrar.')) {
+                queue.remove(item.id);
+            }
+        });
+
+        side.append(amount, badge, discard);
+        row.append(info, side);
+        pendingList.append(row);
+    });
+}
+
+if (queue && offline && offline.cuentaId) {
+    window.addEventListener(queue.CHANGE_EVENT, renderPending);
+    window.addEventListener('online', renderPending);
+    window.addEventListener('offline', renderPending);
+    retryButton.addEventListener('click', () => offline.syncNow());
+    renderPending();
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showFormError('');
+
+        const data = Object.fromEntries(new FormData(form).entries());
+        const item = queue.enqueue(offline.cuentaId, data);
+
+        if (!item) {
+            // LocalStorage no disponible (p. ej. modo privado estricto):
+            // se usa el envío tradicional del formulario.
+            form.submit();
+            return;
+        }
+
+        if (!navigator.onLine) {
+            resetForm();
+            closeModal();
+            offline.notify('Sin conexión: el movimiento quedó guardado y se enviará cuando vuelva internet.');
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'Registrando…';
+
+        await offline.syncNow({ silent: true });
+
+        submitButton.disabled = false;
+        submitButton.textContent = submitLabel;
+
+        const stillQueued = queue.all().find((queued) => queued.id === item.id);
+
+        if (!stillQueued) {
+            offline.flashAfterReload('Movimiento registrado con éxito.');
+            window.location.reload();
+            return;
+        }
+
+        if (stillQueued.estado === 'rechazado') {
+            // Con el formulario abierto, el usuario corrige y reenvía.
+            queue.remove(item.id);
+            showFormError(stillQueued.error);
+            return;
+        }
+
+        resetForm();
+        closeModal();
+        offline.notify('No pudimos contactar al servidor. El movimiento quedó guardado y se enviará automáticamente.');
+    });
+}
 
 });
 </script>
