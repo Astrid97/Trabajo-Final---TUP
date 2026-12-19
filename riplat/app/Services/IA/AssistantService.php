@@ -87,8 +87,35 @@ class AssistantService
                                 'type' => 'NUMBER',
                                 'description' => 'Importe del gasto que el usuario está considerando.',
                             ],
+                            'categoria' => [
+                                'type' => 'STRING',
+                                'enum' => $categoriasValidas,
+                                'description' => 'Categoría del gasto futuro, si el usuario la menciona.',
+                            ],
                         ],
                         'required' => ['monto'],
+                    ],
+                ],
+                [
+                    'name' => 'consultar_resumen_historico',
+                    'description' => 'Obtiene el resumen de ingresos, gastos, balance neto y categorías principales de un mes específico.',
+                    'parameters' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'anio' => [
+                                'type' => 'INTEGER',
+                                'description' => 'Año del período consultado (por ejemplo 2026).',
+                            ],
+                            'mes' => [
+                                'type' => 'INTEGER',
+                                'description' => 'Número de mes del 1 al 12.',
+                            ],
+                            'periodo_relativo' => [
+                                'type' => 'STRING',
+                                'enum' => ['mes_actual', 'mes_anterior', 'hace_2_meses'],
+                                'description' => 'Usar si el usuario habla en términos relativos como "este mes", "el mes pasado" o "hace dos meses".',
+                            ],
+                        ],
                     ],
                 ],
                 [
@@ -161,7 +188,11 @@ class AssistantService
             .'Si se refiere al último movimiento, marcá ultimo en true. '
             .'Hoy es '.$hoy->toDateString().'; convertí expresiones como "ayer" o "el lunes" a fechas YYYY-MM-DD. '
             .'Si te saluda o habla de temas fuera de las finanzas, respondé con calidez y recordale '
-            .'sutilmente que estás para ayudarle con sus finanzas.';
+            .'sutilmente que estás para ayudarle con sus finanzas.'
+            .'Si pregunta por balances pasados, cuánto gastó o cómo cerró un mes anterior '
+            .'(por ejemplo "¿cómo me fue el mes pasado?", "resumen de octubre"), usá '
+            .'consultar_resumen_historico. ';
+
 
         $response = $this->gemini->analyzeIntent($prompt, $tools, $instruccionSistema);
         $parts = $response['candidates'][0]['content']['parts'] ?? [];
@@ -193,6 +224,9 @@ class AssistantService
             if (($functionCall['name'] ?? null) === 'eliminar_movimiento') {
                 return $this->accionesMovimiento->solicitarAnulacion($args, $cuenta);
             }
+            if (($functionCall['name'] ?? null) === 'consultar_resumen_historico') {
+                return $this->consultarResumenHistorico($args, $cuenta);
+            }
         }
         // Si no hubo function call, buscamos si Gemini generó una respuesta en texto
         $textoGenerado = collect($parts)
@@ -219,10 +253,16 @@ class AssistantService
             ];
         }
 
+        $categoriaId = null;
+        if (! empty($args['categoria'])) {
+            $categoriaId = Categoria::where('nombre', $args['categoria'])->value('id');
+        }
+
         $resultado = $this->financialContextService->evaluarGasto(
             (int) $cuenta->user_id,
             (int) $cuenta->id,
-            (float) $monto
+            (float) $monto,
+            $categoriaId ? (int) $categoriaId : null
         );
 
         return [
@@ -230,6 +270,114 @@ class AssistantService
             'message' => $this->crearRespuestaEvaluacion($resultado),
             'evaluacion' => $resultado,
         ];
+    }
+
+    private function consultarResumenHistorico(array $args, Cuenta $cuenta): array
+    {
+        $fecha = Carbon::now();
+
+        if (! empty($args['periodo_relativo'])) {
+            $fecha = match ($args['periodo_relativo']) {
+                'mes_anterior' => Carbon::now()->subMonthNoOverflow(),
+                'hace_2_meses' => Carbon::now()->subMonthsNoOverflow(2),
+                default => Carbon::now(),
+            };
+        }
+
+        $anio = isset($args['anio']) && is_numeric($args['anio'])
+            ? (int) $args['anio']
+            : (int) $fecha->year;
+
+        $mes = isset($args['mes']) && is_numeric($args['mes'])
+            ? (int) $args['mes']
+            : (int) $fecha->month;
+
+        if ($mes < 1 || $mes > 12) {
+            return [
+                'status' => 'info',
+                'message' => 'Indicame un mes válido (de enero a diciembre) y te armo el resumen.',
+            ];
+        }
+
+        $resumen = $this->financialContextService->resumenMensual(
+            (int) $cuenta->user_id,
+            (int) $cuenta->id,
+            $anio,
+            $mes
+        );
+
+        $texto = "Resumen de {$resumen['periodo']}: "
+            .'ingresos '.$this->formatearDinero($resumen['ingresos'])
+            .', gastos '.$this->formatearDinero($resumen['gastos'])
+            .' y balance neto '.$this->formatearDinero($resumen['balance_neto']).'.';
+
+        if (! empty($resumen['top_categorias'])) {
+            $detalle = collect($resumen['top_categorias'])
+                ->map(fn ($c) => $c['categoria'].' ('.$this->formatearDinero($c['total']).')')
+                ->implode(', ');
+            $texto .= " Principales gastos: {$detalle}.";
+        } else {
+            $texto .= ' No hubo gastos confirmados en ese período.';
+        }
+
+        return [
+            'status' => 'success',
+            'message' => $texto,
+            'resumen' => $resumen,
+        ];
+    }
+
+    private function crearRespuestaEvaluacion(array $resultado): string
+    {
+        $saldoPosterior = (float) $resultado['saldo_posterior'];
+        $monto = (float) $resultado['monto'];
+        $evaluacion = $resultado['evaluacion'];
+        $respuesta = 'Si hacés ese gasto de '
+            .$this->formatearDinero($monto)
+            .', tu saldo quedaría en '
+            .$this->formatearDinero($saldoPosterior)
+            .'.';
+
+        if (! $evaluacion['aplica']) {
+            $respuesta .= ' Todavía no tenés un saldo mínimo configurado, así que no puedo compararlo con una regla. Si querés, decime "configurá mi saldo mínimo en 400000" y lo guardo.';
+        } elseif ($evaluacion['cumple']) {
+            $saldoMinimo = (float) $evaluacion['saldo_minimo'];
+            $respuesta .= ' Sí: respetás tu saldo mínimo de '
+                .$this->formatearDinero($saldoMinimo)
+                .' y quedarías '
+                .$this->formatearDinero((float) $evaluacion['diferencia'])
+                .' por encima.';
+        } else {
+            $saldoMinimo = (float) $evaluacion['saldo_minimo'];
+            $respuesta .= ' No: quedarías '
+                .$this->formatearDinero(abs((float) $evaluacion['diferencia']))
+                .' por debajo de tu saldo mínimo de '
+                .$this->formatearDinero($saldoMinimo)
+                .'.';
+        }
+
+        $limiteCat = $resultado['limite_categoria'] ?? ['aplica' => false];
+        if (! empty($limiteCat['aplica'])) {
+            if ($limiteCat['excedido']) {
+                $respuesta .= ' Ojo: te pasarías de tu límite en esa categoría ('
+                    .$this->formatearDinero((float) $limiteCat['gastado'])
+                    .' de '.$this->formatearDinero((float) $limiteCat['limite']).').';
+            } else {
+                $respuesta .= ' Dentro de esa categoría seguirías en límite ('
+                    .$limiteCat['porcentaje'].'% usado, te quedarían '
+                    .$this->formatearDinero((float) $limiteCat['restante']).').';
+            }
+        }
+
+        $ahorro = $resultado['ahorro_objetivo'] ?? ['aplica' => false];
+        if (! empty($ahorro['aplica']) && ! $ahorro['cumple']) {
+            $respuesta .= ' Para tu objetivo de ahorro de '
+                .$this->formatearDinero((float) $ahorro['objetivo'])
+                .' te faltarían '.$this->formatearDinero((float) $ahorro['faltante'])
+                .' ('.$ahorro['progreso'].'% alcanzado).';
+        }
+
+        return $respuesta;
     }
 
     private function configurarSaldoMinimo(array $args, Cuenta $cuenta): array
@@ -255,41 +403,6 @@ class AssistantService
                 .'. Si necesitás cambiarlo, podés hacerlo desde Perfil.',
             'saldo_minimo' => (float) $regla->valor,
         ];
-    }
-
-    private function crearRespuestaEvaluacion(array $resultado): string
-    {
-        $saldoPosterior = (float) $resultado['saldo_posterior'];
-        $monto = (float) $resultado['monto'];
-        $evaluacion = $resultado['evaluacion'];
-        $respuesta = 'Si hacés ese gasto de '
-            .$this->formatearDinero($monto)
-            .', tu saldo quedaría en '
-            .$this->formatearDinero($saldoPosterior)
-            .'.';
-
-        if (! $evaluacion['aplica']) {
-            return $respuesta
-                .' Todavía no tenés un saldo mínimo configurado, así que no puedo compararlo con una regla. Si querés, decime "configurá mi saldo mínimo en 400000" y lo guardo.';
-        }
-
-        $saldoMinimo = (float) $evaluacion['saldo_minimo'];
-
-        if ($evaluacion['cumple']) {
-            return $respuesta
-                .' Sí: respetás tu saldo mínimo de '
-                .$this->formatearDinero($saldoMinimo)
-                .' y quedarías '
-                .$this->formatearDinero((float) $evaluacion['diferencia'])
-                .' por encima.';
-        }
-
-        return $respuesta
-            .' No: quedarías '
-            .$this->formatearDinero(abs((float) $evaluacion['diferencia']))
-            .' por debajo de tu saldo mínimo de '
-            .$this->formatearDinero($saldoMinimo)
-            .'.';
     }
 
     private function formatearDinero(float $monto): string
