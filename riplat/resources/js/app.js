@@ -1,6 +1,7 @@
 import './bootstrap';
-import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil } from 'lucide';
+import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, Share } from 'lucide';
 import { ArcElement, Chart, DoughnutController, Tooltip } from 'chart.js';
+import { detectInstallPlatform, getInstallGuide } from './pwa-install-guide';
 
 createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil } });
 
@@ -47,6 +48,7 @@ if (pwaInstallControl && pwaInstallButton && pwaInstallHelp) {
 		event.preventDefault();
 		pendingInstallPrompt = event;
 		pwaInstallHelp.hidden = true;
+		pwaInstallButton.setAttribute('aria-expanded', 'false');
 		pwaInstallButton.querySelector('span').textContent = 'Instalar app';
 	});
 
@@ -55,10 +57,79 @@ if (pwaInstallControl && pwaInstallButton && pwaInstallHelp) {
 		pwaInstallControl.hidden = true;
 	});
 
+	const helpTitle = document.getElementById('pwa-install-help-title');
+	const helpSteps = document.getElementById('pwa-install-steps');
+	const helpNote = document.getElementById('pwa-install-note');
+	const helpClose = document.getElementById('pwa-install-help-close');
+
+	const platformKey = detectInstallPlatform({
+		userAgent: navigator.userAgent,
+		platform: navigator.platform,
+		maxTouchPoints: navigator.maxTouchPoints,
+	});
+
+	// En iPhone/iPad la instalación es manual desde Compartir.
+	if (platformKey.startsWith('ios-')) {
+		pwaInstallButton.querySelector('span').textContent = 'Cómo instalar';
+	}
+
+	const renderGuide = () => {
+		const guide = getInstallGuide(platformKey);
+		helpTitle.textContent = guide.title;
+		helpSteps.replaceChildren();
+
+		guide.steps.forEach((step) => {
+			const item = document.createElement('li');
+
+			step.split('{share}').forEach((chunk, index) => {
+				if (index > 0) {
+					const icon = document.createElement('i');
+					icon.dataset.lucide = 'share';
+					icon.className = 'pwa-install-inline-icon';
+					icon.setAttribute('aria-label', 'Compartir');
+					item.append(icon);
+				}
+
+				item.append(document.createTextNode(chunk));
+			});
+
+			helpSteps.append(item);
+		});
+
+		helpNote.textContent = guide.note || '';
+		helpNote.hidden = !guide.note;
+		createIcons({ icons: { Share }, root: helpSteps });
+	};
+
+	const setHelpOpen = (open) => {
+		if (open) {
+			renderGuide();
+		}
+
+		pwaInstallHelp.hidden = !open;
+		pwaInstallButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+	};
+
+	helpClose.addEventListener('click', () => {
+		setHelpOpen(false);
+		pwaInstallButton.focus();
+	});
+
+	document.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape' && !pwaInstallHelp.hidden) {
+			setHelpOpen(false);
+		}
+	});
+
+	document.addEventListener('click', (event) => {
+		if (!pwaInstallHelp.hidden && !pwaInstallControl.contains(event.target)) {
+			setHelpOpen(false);
+		}
+	});
+
 	pwaInstallButton.addEventListener('click', async () => {
 		if (!pendingInstallPrompt) {
-			pwaInstallHelp.textContent = 'En Chrome o Edge, abrí el menú ⋮ y elegí “Instalar Riplat” o “Instalar esta página como aplicación”.';
-			pwaInstallHelp.hidden = false;
+			setHelpOpen(pwaInstallHelp.hidden);
 			return;
 		}
 

@@ -2140,8 +2140,8 @@ body.modal-open {
 }
 
 .pwa-install-help {
-    width: min(300px, calc(100vw - 24px));
-    padding: 10px 12px;
+    width: min(320px, calc(100vw - 24px));
+    padding: 14px 16px;
     border: 1px solid var(--riplat-border);
     border-radius: 8px;
     background: white;
@@ -2893,4 +2893,76 @@ body.modal-open {
 
 .movement.is-cancelled .movement-amount {
     text-decoration: line-through;
+}
+
+/* PWA: instrucciones de instalación por plataforma */
+
+.pwa-install-help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.pwa-install-help-header strong {
+    color: var(--riplat-dark);
+    font-size: 0.86rem;
+}
+
+.pwa-install-help-close {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--riplat-muted);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.pwa-install-help-close:hover,
+.pwa-install-help-close:focus-visible {
+    background: var(--riplat-primary-soft);
+    color: var(--riplat-dark);
+    outline: none;
+}
+
+.pwa-install-steps {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 18px;
+}
+
+.pwa-install-steps li {
+    padding-left: 2px;
+}
+
+.pwa-install-steps li::marker {
+    color: var(--riplat-primary-dark);
+    font-weight: 700;
+}
+
+.pwa-install-inline-icon,
+.pwa-install-steps svg {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    margin: 0 2px;
+    color: #007aff;
+    vertical-align: -2px;
+}
+
+.pwa-install-note {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--riplat-border);
+    color: var(--riplat-muted);
+    font-size: 0.74rem;
+}
+
+.pwa-install-note[hidden] {
+    display: none;
 }
