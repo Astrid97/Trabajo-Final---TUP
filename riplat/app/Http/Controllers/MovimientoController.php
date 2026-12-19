@@ -23,10 +23,14 @@ class MovimientoController extends Controller
         $cuenta = $request->user()->cuenta;
         abort_unless($cuenta && $cuenta->id === $cuentaId, 404);
 
-        $movimientos = $cuenta->movimientos()
-            ->with('categoria')
-            ->orderByDesc('fecha')
-            ->get();
+        $filtros = $request->validate([
+            'fecha_desde' => ['nullable', 'date'],
+            'fecha_hasta' => ['nullable', 'date', 'after_or_equal:fecha_desde'],
+        ]);
+
+        $movimientos = $this->movimientoService->obtenerMovimientos(
+            array_merge($filtros, ['cuenta_id' => $cuenta->id])
+        )->load('categoria');
 
         $categorias = Categoria::orderBy('nombre')
             ->get();

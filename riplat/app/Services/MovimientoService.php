@@ -76,4 +76,9 @@ class MovimientoService
             return $this->movimientoRepository->actualizar($movimiento, $datos);
         });
     }
+
+    public function obtenerMovimientos(array $filtros = [])
+    {
+        return $this->movimientoRepository->listar($filtros);
+    }
 }

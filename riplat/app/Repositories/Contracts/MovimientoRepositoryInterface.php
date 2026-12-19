@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Movimiento;
+use Illuminate\Database\Eloquent\Collection;
 
 interface MovimientoRepositoryInterface
 {
@@ -13,4 +14,6 @@ interface MovimientoRepositoryInterface
     public function buscarPorClientUuid(int $cuentaId, string $clientUuid): ?Movimiento;
 
     public function actualizar(Movimiento $movimiento, array $datos): Movimiento;
+
+    public function listar(array $filtros = []): Collection;
 }

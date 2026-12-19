@@ -69,7 +69,13 @@
         </span>
     </div>
 
-
+    <form method="GET" action="{{ route('movimientos.index', $cuentaId) }}">
+        <input type="date" name="fecha_desde" value="{{ request('fecha_desde') }}">
+        <input type="date" name="fecha_hasta" value="{{ request('fecha_hasta') }}">
+        <button type="submit">Filtrar</button>
+        <a href="{{ route('movimientos.index', $cuentaId) }}">Limpiar</a>
+    </form>
+    
     <div class="movement-list">
 
         @forelse($movimientos as $movimiento)
