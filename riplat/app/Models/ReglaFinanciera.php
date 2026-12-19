@@ -17,11 +17,13 @@ class ReglaFinanciera extends Model
         'categoria_id',
         'tipo',
         'valor',
+        'fecha_objetivo',
         'activa',
     ];
 
     protected $casts = [
         'valor' => 'decimal:2',
+        'fecha_objetivo' => 'date',
         'activa' => 'boolean',
     ];
 
