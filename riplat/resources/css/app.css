@@ -2966,3 +2966,83 @@ body.modal-open {
 .pwa-install-note[hidden] {
     display: none;
 }
+
+
+/* FILTRO POR FECHAS (movimientos) */
+
+.date-filter {
+    display: grid;
+    gap: 12px;
+
+    margin-bottom: 14px;
+    padding: 14px;
+
+    border: 1px solid var(--riplat-border);
+    border-radius: 16px;
+
+    background: var(--riplat-background);
+}
+
+.date-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.date-filter .form-field > input {
+    min-width: 0;
+    padding: 11px 12px;
+}
+
+.date-filter-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.date-filter-actions .primary-button,
+.date-filter-actions .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    padding: 11px 16px;
+
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.date-filter-actions .primary-button {
+    flex: 1;
+}
+
+.date-filter-actions .secondary-button {
+    width: auto;
+}
+
+.date-filter-actions svg {
+    width: 17px;
+    height: 17px;
+}
+
+.date-filter-error {
+    color: var(--expense);
+
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+@media (min-width: 900px) {
+    .date-filter {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+    }
+
+    .date-filter-actions .primary-button {
+        width: auto;
+    }
+
+    .date-filter-error {
+        grid-column: 1 / -1;
+    }
+}

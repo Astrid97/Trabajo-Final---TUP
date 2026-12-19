@@ -21,12 +21,18 @@
 
 
 {{-- ERRORES DE VALIDACIÓN --}}
-@if($errors->any())
+@php
+    $erroresMovimiento = collect($errors->getMessages())
+        ->except(['fecha_desde', 'fecha_hasta'])
+        ->flatten();
+@endphp
+
+@if($erroresMovimiento->isNotEmpty())
     <div class="alert-error">
         <strong>No pudimos registrar el movimiento.</strong>
 
         <ul>
-            @foreach($errors->all() as $error)
+            @foreach($erroresMovimiento as $error)
                 <li>{{ $error }}</li>
             @endforeach
         </ul>
@@ -69,13 +75,61 @@
         </span>
     </div>
 
-    <form method="GET" action="{{ route('movimientos.index', $cuentaId) }}">
-        <input type="date" name="fecha_desde" value="{{ request('fecha_desde') }}">
-        <input type="date" name="fecha_hasta" value="{{ request('fecha_hasta') }}">
-        <button type="submit">Filtrar</button>
-        <a href="{{ route('movimientos.index', $cuentaId) }}">Limpiar</a>
+    @php
+        $filtroActivo = request()->filled('fecha_desde') || request()->filled('fecha_hasta');
+    @endphp
+
+    <form
+        class="date-filter"
+        method="GET"
+        action="{{ route('movimientos.index', $cuentaId) }}"
+        aria-label="Filtrar movimientos por fecha"
+    >
+        <div class="date-filter-fields">
+            <div class="form-field">
+                <label for="fecha_desde">Desde</label>
+                <input
+                    id="fecha_desde"
+                    name="fecha_desde"
+                    type="date"
+                    value="{{ request('fecha_desde') }}"
+                >
+            </div>
+
+            <div class="form-field">
+                <label for="fecha_hasta">Hasta</label>
+                <input
+                    id="fecha_hasta"
+                    name="fecha_hasta"
+                    type="date"
+                    value="{{ request('fecha_hasta') }}"
+                >
+            </div>
+        </div>
+
+        <div class="date-filter-actions">
+            <button type="submit" class="primary-button">
+                <i data-lucide="calendar-search" aria-hidden="true"></i>
+                Filtrar
+            </button>
+
+            @if($filtroActivo)
+                <a href="{{ route('movimientos.index', $cuentaId) }}" class="secondary-button">
+                    <i data-lucide="x" aria-hidden="true"></i>
+                    Limpiar
+                </a>
+            @endif
+        </div>
+
+        @error('fecha_hasta')
+            <p class="date-filter-error">{{ $message }}</p>
+        @enderror
+        @error('fecha_desde')
+            <p class="date-filter-error">{{ $message }}</p>
+        @enderror
     </form>
-    
+
+
     <div class="movement-list">
 
         @forelse($movimientos as $movimiento)

@@ -1,9 +1,9 @@
 import './bootstrap';
-import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, Share } from 'lucide';
+import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, Share, CalendarSearch, X } from 'lucide';
 import { ArcElement, Chart, DoughnutController, Tooltip } from 'chart.js';
 import { detectInstallPlatform, getInstallGuide } from './pwa-install-guide';
 
-createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil } });
+createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, CalendarSearch, X } });
 
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
 	const targetId = button.dataset.passwordToggle;
