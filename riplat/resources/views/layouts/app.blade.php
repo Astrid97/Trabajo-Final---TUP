@@ -98,7 +98,8 @@
 
     </aside>
 
-    <main class="main-content">
+    {{-- data-local-page: qué pantalla redibujar con los datos locales sin conexión --}}
+    <main class="main-content" data-local-page="@yield('local-page')">
         @yield('content')
     </main>
 

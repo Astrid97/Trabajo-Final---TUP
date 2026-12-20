@@ -84,7 +84,18 @@ class MovimientoController extends Controller
         abort_unless($cuenta, 403);
         $movimiento = $cuenta->movimientos()->findOrFail($id);
 
+        $datos = $request->validate([
+            'version' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
         $yaAnulado = $movimiento->estado === 'ANULADO';
+
+        // Eliminar un movimiento que se modifico desde otro dispositivo
+        // despues de que este lo viera: se elimina igual y se avisa.
+        $conflicto = ! $yaAnulado && $this->movimientoService->hayConflicto(
+            $movimiento,
+            isset($datos['version']) ? (int) $datos['version'] : null
+        );
 
         if (! $yaAnulado) {
             $movimiento = $this->movimientoService->anularMovimiento($id);
@@ -98,6 +109,7 @@ class MovimientoController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => $mensaje,
+                'conflicto' => $conflicto,
                 'data' => $movimiento,
             ]);
         }
@@ -133,6 +145,13 @@ class MovimientoController extends Controller
             ]);
         }
 
+        $versionConocida = isset($datos['version']) ? (int) $datos['version'] : null;
+        unset($datos['version']);
+
+        // Gana el ultimo cambio; si el movimiento se habia modificado desde
+        // otro lado, la respuesta lo indica para avisar al usuario.
+        $conflicto = $this->movimientoService->hayConflicto($actual, $versionConocida, $datos);
+
         $movimiento = $this->movimientoService
             ->corregirMovimiento(
                 $id,
@@ -142,6 +161,7 @@ class MovimientoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Movimiento actualizado con éxito.',
+            'conflicto' => $conflicto,
             'data' => $movimiento,
         ]);
     }

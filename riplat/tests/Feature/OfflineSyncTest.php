@@ -169,7 +169,7 @@ class OfflineSyncTest extends TestCase
             ->assertSee('name="client_uuid"', false);
     }
 
-    public function test_service_worker_precaches_queue_and_never_private_routes(): void
+    public function test_service_worker_precaches_queue_and_only_caches_app_pages(): void
     {
         $serviceWorker = file_get_contents(public_path('sw.js'));
 
@@ -177,7 +177,13 @@ class OfflineSyncTest extends TestCase
         $this->assertStringContainsString("addEventListener('sync'", $serviceWorker);
         $this->assertStringContainsString("'riplat-sync-movimientos'", $serviceWorker);
 
-        foreach (["'/dashboard", "'/movimientos", "'/api/", "'/perfil", "'/chat-ia", "'/financial-context"] as $privatePath) {
+        // Modo offline-first: guarda las pantallas de la app (los datos los
+        // pone la base local), pero nunca respuestas de la API ni endpoints
+        // financieros, ni el login al que redirige una sesion vencida.
+        $this->assertStringContainsString('(dashboard|movimientos|chat-ia|perfil)', $serviceWorker);
+        $this->assertStringContainsString('!response.redirected', $serviceWorker);
+
+        foreach (["'/api/", "'/financial-context", "'/login", "'/logout"] as $privatePath) {
             $this->assertStringNotContainsString($privatePath, $serviceWorker);
         }
 

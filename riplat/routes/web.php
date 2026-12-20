@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FinancialContextController;
 use App\Http\Controllers\MovimientoController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -74,6 +75,12 @@ Route::middleware('auth')->group(function (): void {
         '/api/dashboard/{cuentaId}',
         [DashboardController::class, 'data']
     )->name('dashboard.data');
+
+    // Datos para la base local de la PWA (modo sin conexion).
+    Route::get(
+        '/api/sync/{cuentaId}',
+        [SincronizacionController::class, 'index']
+    )->name('sync.index');
 
     Route::get(
         '/financial-context/{cuentaId}/evaluar-gasto',

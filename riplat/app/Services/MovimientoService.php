@@ -77,6 +77,48 @@ class MovimientoService
         });
     }
 
+    /**
+     * Concurrencia optimista: el dispositivo informa la version del
+     * movimiento que conocia al editarlo o eliminarlo (posiblemente sin
+     * conexion). Si en el servidor cambio desde entonces hay conflicto.
+     *
+     * Politica de Riplat: gana el ultimo cambio (el que llega ahora) y se
+     * avisa al usuario. No es conflicto si el movimiento ya tiene los
+     * valores pedidos (p. ej. un reintento de un envio que si se aplico).
+     */
+    public function hayConflicto(Movimiento $actual, ?int $versionConocida, array $cambios = []): bool
+    {
+        if ($versionConocida === null || $versionConocida === (int) $actual->version) {
+            return false;
+        }
+
+        if ($cambios === []) {
+            return true;
+        }
+
+        foreach ($cambios as $campo => $valor) {
+            $valorActual = match ($campo) {
+                'monto' => (float) $actual->monto,
+                'fecha' => $actual->fecha?->format('Y-m-d'),
+                'categoria_id' => (int) $actual->categoria_id,
+                default => $actual->{$campo},
+            };
+
+            $valorPedido = match ($campo) {
+                'monto' => (float) $valor,
+                'fecha' => $valor ? substr((string) $valor, 0, 10) : null,
+                'categoria_id' => (int) $valor,
+                default => $valor,
+            };
+
+            if ($valorActual !== $valorPedido) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function obtenerMovimientos(array $filtros = [])
     {
         return $this->movimientoRepository->listar($filtros);

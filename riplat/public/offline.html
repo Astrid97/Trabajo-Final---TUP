@@ -23,6 +23,7 @@
         .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         button { padding: 13px 18px; border: 0; border-radius: 10px; background: #11cec7; color: #07111c; font: inherit; font-weight: 700; cursor: pointer; }
         button.secondary { background: #fff; border: 1px solid #e6ecef; }
+        .button-link { display: inline-block; padding: 13px 18px; border-radius: 10px; background: #11cec7; color: #07111c; font-weight: 700; text-decoration: none; }
         .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
         .notice { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #e4f7f0; color: #159b75; font-size: .85rem; }
         .notice.is-error { background: #fbeaea; color: #d65757; }
@@ -38,7 +39,7 @@
     <main>
         <img src="/pwa-icon-192.png" alt="Riplat">
         <h1>No hay conexión</h1>
-        <p id="offline-copy">Conectate a internet para consultar tus datos financieros. Riplat no guarda tus saldos ni tu historial en este dispositivo.</p>
+        <p id="offline-copy">Esta pantalla todavía no está guardada en este dispositivo. Abrí Riplat una vez con conexión para poder usarlo sin internet.</p>
 
         <section class="section" id="offline-form-section" hidden>
             <h2>Cargar un movimiento</h2>
@@ -81,7 +82,8 @@
         </section>
 
         <div class="actions">
-            <button type="button" id="offline-retry">Reintentar</button>
+            <a class="button-link" id="offline-open-app" href="/" hidden>Abrir Riplat sin conexión</a>
+            <button type="button" class="secondary" id="offline-retry">Reintentar</button>
         </div>
     </main>
 
@@ -125,7 +127,12 @@
 
         document.getElementById('offline-form-section').hidden = false;
         document.getElementById('offline-copy').textContent =
-            'Podés seguir cargando movimientos. Para ver tu saldo e historial necesitás conexión.';
+            'Podés abrir las pantallas de Riplat que ya se guardaron en este dispositivo, o cargar un movimiento desde acá.';
+
+        // Si el dashboard esta guardado, el service worker lo sirve sin conexion.
+        var openApp = document.getElementById('offline-open-app');
+        openApp.href = '/dashboard/' + context.cuentaId;
+        openApp.hidden = false;
 
         context.categorias.forEach(function (cat) {
             names[cat.id] = cat.nombre;
@@ -166,6 +173,18 @@
                 var meta = document.createElement('small');
                 var amount = document.createElement('span');
                 var isIncome = item.datos.tipo === 'INGRESO';
+
+                if (item.op !== 'crear') {
+                    // Ediciones, eliminaciones y saldo minimo.
+                    var texto = queue.describe(item);
+                    title.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
+                    meta.textContent = item.estado === 'rechazado' ? 'Rechazado' : 'Pendiente';
+                    left.appendChild(title);
+                    left.appendChild(meta);
+                    li.appendChild(left);
+                    pendingList.appendChild(li);
+                    return;
+                }
 
                 title.textContent = item.datos.descripcion || names[item.datos.categoria_id] || 'Movimiento';
                 meta.textContent = (names[item.datos.categoria_id] || '') + ' · ' + formatDate(item.datos.fecha)

@@ -49,6 +49,13 @@ class UpdateMovimientoRequest extends FormRequest
                 'string',
                 'in:CONFIRMADO,ANULADO',
             ],
+
+            // Version que conocia el dispositivo (ediciones hechas sin conexion).
+            'version' => [
+                'sometimes',
+                'integer',
+                'min:1',
+            ],
         ];
     }
 }

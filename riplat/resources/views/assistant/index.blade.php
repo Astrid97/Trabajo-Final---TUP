@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Chat IA | Riplat')
+@section('local-page', 'chat')
 
 @section('content')
 

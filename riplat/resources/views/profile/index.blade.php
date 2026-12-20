@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Perfil | Riplat')
+@section('local-page', 'perfil')
 
 @section('content')
 <header class="topbar">
@@ -29,7 +30,7 @@
             <summary class="profile-accordion-trigger">
                 <div>
                     <span class="profile-accordion-title">Reglas financieras</span>
-                    <span class="profile-accordion-subtitle">
+                    <span class="profile-accordion-subtitle" data-local="saldo-minimo">
                         Saldo mínimo{{ $saldoMinimo !== null ? ' · $ '.number_format((float) $saldoMinimo, 0, ',', '.') : ' · Sin configurar' }}
                     </span>
                 </div>

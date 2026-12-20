@@ -3046,3 +3046,25 @@ body.modal-open {
         grid-column: 1 / -1;
     }
 }
+
+
+/* MODO SIN CONEXIÓN: movimientos con cambios sin enviar */
+
+.movement.is-pending .movement-amount {
+    opacity: 0.8;
+}
+
+.movement-sync-badge {
+    display: inline-block;
+
+    padding: 1px 7px;
+
+    border-radius: 999px;
+
+    background: #fff4dc;
+    color: #a26b00;
+
+    font-size: 0.68rem;
+    font-weight: 800;
+    white-space: nowrap;
+}

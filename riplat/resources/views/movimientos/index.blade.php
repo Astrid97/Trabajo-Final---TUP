@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Movimientos | Riplat')
+@section('local-page', 'movimientos')
 
 @section('content')
 
@@ -70,7 +71,7 @@
             <h3>Tus movimientos</h3>
         </div>
 
-        <span class="panel-count">
+        <span class="panel-count" id="movement-count">
             {{ $movimientos->count() }}
         </span>
     </div>
@@ -113,12 +114,14 @@
                 Filtrar
             </button>
 
-            @if($filtroActivo)
-                <a href="{{ route('movimientos.index', $cuentaId) }}" class="secondary-button">
-                    <i data-lucide="x" aria-hidden="true"></i>
-                    Limpiar
-                </a>
-            @endif
+            <a
+                href="{{ route('movimientos.index', $cuentaId) }}"
+                class="secondary-button date-filter-clear"
+                @unless($filtroActivo) hidden @endunless
+            >
+                <i data-lucide="x" aria-hidden="true"></i>
+                Limpiar
+            </a>
         </div>
 
         @error('fecha_hasta')
@@ -130,7 +133,7 @@
     </form>
 
 
-    <div class="movement-list">
+    <div class="movement-list" id="movement-list">
 
         @forelse($movimientos as $movimiento)
 
@@ -199,6 +202,9 @@
                             aria-label="Editar {{ $movimiento->descripcion ?? $movimiento->categoria->nombre }}"
                             title="Editar movimiento"
                             data-update-url="{{ route('movimientos.update', $movimiento->id) }}"
+                            data-movement-id="{{ $movimiento->id }}"
+                            data-client-uuid=""
+                            data-version="{{ $movimiento->version }}"
                             data-tipo="{{ $movimiento->tipo }}"
                             data-categoria-id="{{ $movimiento->categoria_id }}"
                             data-monto="{{ (float) $movimiento->monto }}"
@@ -211,6 +217,9 @@
                             method="POST"
                             action="{{ route('movimientos.destroy', $movimiento->id) }}"
                             class="movement-delete-form"
+                            data-movement-id="{{ $movimiento->id }}"
+                            data-client-uuid=""
+                            data-version="{{ $movimiento->version }}"
                             data-movement-label="{{ $movimiento->tipo === 'INGRESO' ? 'el ingreso' : 'el gasto' }} de $ {{ number_format($movimiento->monto, 0, ',', '.') }} ({{ $movimiento->descripcion ?? $movimiento->categoria->nombre }})"
                         >
                             @csrf
@@ -263,7 +272,7 @@
     class="modal-overlay"
     id="movement-modal"
     aria-hidden="true"
-    data-validation-errors="{{ $errors->any() ? 'true' : 'false' }}"
+    data-validation-errors="{{ $erroresMovimiento->isNotEmpty() ? 'true' : 'false' }}"
 >
 
     <div
@@ -582,13 +591,22 @@ typeSelect.addEventListener(
 filterCategories();
 
 
-/* EDITAR MOVIMIENTOS (reutiliza el modal de carga) */
+/*
+ * Todo cambio (alta, edición, eliminación) pasa por la cola de salida
+ * (offline-queue.js) y, si hay servidor, se envía en el momento. Sin
+ * conexión queda guardado, la lista se redibuja con los datos locales
+ * (resources/js/offline/pages.js) y se envía cuando vuelve la conexión.
+ */
 
+const queue = window.RiplatOfflineQueue;
+const offline = window.RiplatOffline;
+const movementList = document.getElementById('movement-list');
 const movementForm = document.getElementById('movement-form');
 const modalTitle = document.getElementById('movement-modal-title');
 const modalEyebrow = document.getElementById('movement-modal-eyebrow');
 const modalDescription = document.getElementById('movement-modal-description');
 const movementFormError = document.getElementById('movement-form-error');
+const uuidInput = movementForm.querySelector('input[name="client_uuid"]');
 
 const createTexts = {
     eyebrow: modalEyebrow.textContent.trim(),
@@ -597,7 +615,7 @@ const createTexts = {
     submit: submitButton.textContent.trim(),
 };
 
-let editingUrl = null;
+let editingTarget = null;
 
 function showMovementError(message) {
     movementFormError.textContent = message || '';
@@ -611,16 +629,36 @@ function setModalTexts(texts) {
     submitButton.textContent = texts.submit;
 }
 
-function setCreateMode() {
-    editingUrl = null;
+function resetForm() {
     movementForm.reset();
+    document.getElementById('fecha').value = queue ? queue.todayIso() : document.getElementById('fecha').value;
+
+    if (queue) {
+        uuidInput.value = queue.uuid();
+    }
+
     filterCategories();
     showMovementError('');
+}
+
+function setCreateMode() {
+    editingTarget = null;
+    resetForm();
     setModalTexts(createTexts);
 }
 
+// Movimiento al que apunta un botón de editar o un formulario de eliminar:
+// id en el servidor, o client_uuid si se cargó sin conexión y no se envió.
+function targetFrom(node) {
+    return {
+        movimientoId: node.dataset.movementId ? Number(node.dataset.movementId) : null,
+        clientUuid: node.dataset.clientUuid || null,
+        version: node.dataset.version ? Number(node.dataset.version) : null,
+    };
+}
+
 function setEditMode(button) {
-    editingUrl = button.dataset.updateUrl;
+    editingTarget = targetFrom(button);
     showMovementError('');
 
     typeSelect.value = button.dataset.tipo;
@@ -638,28 +676,62 @@ function setEditMode(button) {
     });
 }
 
+function formData() {
+    const data = Object.fromEntries(new FormData(movementForm).entries());
+
+    return {
+        tipo: data.tipo,
+        categoria_id: Number(data.categoria_id),
+        monto: Number(data.monto),
+        fecha: data.fecha,
+        descripcion: data.descripcion || null,
+    };
+}
+
+async function runWithButton(label, task) {
+    const original = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = label;
+
+    try {
+        return await task();
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = original;
+    }
+}
+
+function savedOfflineMessage(what) {
+    return navigator.onLine
+        ? `No pudimos contactar al servidor. ${what} quedó guardado en este dispositivo y se enviará automáticamente.`
+        : `Sin conexión: ${what.toLowerCase()} quedó guardado en este dispositivo y se enviará cuando vuelva internet.`;
+}
+
 // El botón "+" siempre abre el modal en modo carga.
 openButton.addEventListener('click', () => {
-    if (editingUrl) {
+    if (editingTarget) {
         setCreateMode();
     }
 });
 
-document.querySelectorAll('.movement-edit').forEach((button) => {
-    button.addEventListener('click', () => {
-        if (!navigator.onLine) {
-            window.RiplatOffline?.notify('Necesitás conexión para editar un movimiento.', { tone: 'offline' });
-            return;
-        }
+// Delegado: la lista puede redibujarse con los datos locales.
+movementList.addEventListener('click', (event) => {
+    const button = event.target.closest('.movement-edit');
 
-        setEditMode(button);
-        openModal();
-    });
+    if (!button) {
+        return;
+    }
+
+    setEditMode(button);
+    openModal();
 });
+
+
+/* EDITAR MOVIMIENTOS (reutiliza el modal de carga) */
 
 // Se registra antes que el envío de carga: en modo edición lo reemplaza.
 movementForm.addEventListener('submit', async (event) => {
-    if (!editingUrl) {
+    if (!editingTarget) {
         return;
     }
 
@@ -667,229 +739,128 @@ movementForm.addEventListener('submit', async (event) => {
     event.stopImmediatePropagation();
     showMovementError('');
 
-    if (!navigator.onLine) {
-        showMovementError('Necesitás conexión para guardar los cambios.');
+    const item = queue && offline
+        ? queue.enqueueEdit(offline.cuentaId, editingTarget, formData())
+        : null;
+
+    if (!item) {
+        showMovementError('No pudimos guardar el cambio en este dispositivo. Revisá que el navegador permita almacenamiento local.');
         return;
     }
 
-    const data = Object.fromEntries(new FormData(movementForm).entries());
-    const label = submitButton.textContent;
-    submitButton.disabled = true;
-    submitButton.textContent = 'Guardando…';
+    const result = await runWithButton('Guardando…', () => offline.submitChange(item));
 
-    try {
-        const response = await fetch(editingUrl, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            },
-            body: JSON.stringify({
-                tipo: data.tipo,
-                categoria_id: Number(data.categoria_id),
-                monto: Number(data.monto),
-                fecha: data.fecha,
-                descripcion: data.descripcion || null,
-            }),
-        });
-
-        if (response.ok) {
-            window.RiplatOffline?.flashAfterReload('Movimiento actualizado.');
-            window.location.reload();
-            return;
-        }
-
-        const body = await response.json().catch(() => null);
-        const errors = body?.errors ? Object.values(body.errors).flat() : [];
-
-        showMovementError(
-            errors.length
-                ? errors.join(' ')
-                : (response.status === 419
-                    ? 'Tu sesión venció. Recargá la página e iniciá sesión de nuevo.'
-                    : 'No pudimos guardar los cambios. Intentá de nuevo.')
-        );
-    } catch {
-        showMovementError('No pudimos contactar al servidor. Revisá tu conexión e intentá de nuevo.');
-    } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = label;
+    if (result.estado === 'enviado') {
+        offline.flashAfterReload(result.conflicto
+            ? 'Movimiento actualizado. Reemplazó una modificación hecha desde otro dispositivo o desde el chat.'
+            : 'Movimiento actualizado.');
+        window.location.reload();
+        return;
     }
+
+    if (result.estado === 'descartado') {
+        offline.flashAfterReload(result.error);
+        window.location.reload();
+        return;
+    }
+
+    if (result.estado === 'rechazado') {
+        // Queda en la cola como rechazado; al corregir y guardar se reintenta.
+        showMovementError(result.error);
+        return;
+    }
+
+    closeModal();
+    setCreateMode();
+    offline.notify(savedOfflineMessage('El cambio'), { tone: navigator.onLine ? 'warning' : 'offline' });
 });
 
 
 /* ELIMINAR (ANULAR) MOVIMIENTOS */
 
-document.querySelectorAll('.movement-delete-form').forEach((deleteForm) => {
-    deleteForm.addEventListener('submit', (event) => {
-        if (!navigator.onLine) {
-            event.preventDefault();
-            window.RiplatOffline?.notify('Necesitás conexión para eliminar un movimiento.', { tone: 'offline' });
-            return;
-        }
+movementList.addEventListener('submit', async (event) => {
+    const deleteForm = event.target.closest('.movement-delete-form');
 
-        const label = deleteForm.dataset.movementLabel || 'este movimiento';
-
-        if (!confirm(`¿Eliminar ${label}? Va a dejar de contar para tu saldo y quedará como "Anulado" en el historial.`)) {
-            event.preventDefault();
-        }
-    });
-});
-
-
-/* CARGA OFFLINE-FIRST: todo movimiento pasa por la cola local */
-
-const queue = window.RiplatOfflineQueue;
-const offline = window.RiplatOffline;
-const form = document.getElementById('movement-form');
-const formError = document.getElementById('movement-form-error');
-const uuidInput = form.querySelector('input[name="client_uuid"]');
-const pendingSection = document.getElementById('pending-movements');
-const pendingList = document.getElementById('pending-list');
-const retryButton = document.getElementById('pending-retry');
-const submitLabel = submitButton.textContent.trim();
-
-const categoryNames = new Map(
-    Array.from(categorySelect.options)
-        .filter((option) => option.value)
-        .map((option) => [Number(option.value), option.textContent.trim()])
-);
-
-const moneyFormat = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
-
-function formatDate(isoDate) {
-    const [year, month, day] = String(isoDate).split('-');
-    return day && month && year ? `${day}/${month}/${year}` : isoDate;
-}
-
-function showFormError(message) {
-    formError.textContent = message;
-    formError.hidden = !message;
-}
-
-function resetForm() {
-    form.reset();
-    document.getElementById('fecha').value = queue.todayIso();
-    uuidInput.value = queue.uuid();
-    filterCategories();
-    showFormError('');
-}
-
-function renderPending() {
-    if (!queue || !offline || !offline.cuentaId) {
+    if (!deleteForm) {
         return;
     }
 
-    const items = queue.forAccount(offline.cuentaId);
-    pendingSection.hidden = items.length === 0;
-    retryButton.hidden = !navigator.onLine
-        || !items.some((item) => item.estado === 'pendiente');
-    pendingList.replaceChildren();
+    event.preventDefault();
 
-    items.forEach((item) => {
-        const isIncome = item.datos.tipo === 'INGRESO';
-        const category = categoryNames.get(item.datos.categoria_id) || 'Categoría';
+    const label = deleteForm.dataset.movementLabel || 'este movimiento';
 
-        const row = document.createElement('li');
-        row.className = 'pending-item';
+    if (!confirm(`¿Eliminar ${label}? Va a dejar de contar para tu saldo y quedará como "Anulado" en el historial.`)) {
+        return;
+    }
 
-        const info = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = item.datos.descripcion || category;
-        const meta = document.createElement('p');
-        meta.textContent = `${category} · ${formatDate(item.datos.fecha)}`;
-        info.append(title, meta);
+    const item = queue && offline
+        ? queue.enqueueDelete(offline.cuentaId, targetFrom(deleteForm))
+        : null;
 
-        if (item.estado === 'rechazado') {
-            const error = document.createElement('p');
-            error.className = 'pending-error';
-            error.textContent = item.error || 'El servidor rechazó este movimiento.';
-            info.append(error);
-        }
+    if (!item) {
+        // Sin almacenamiento local: envío tradicional del formulario.
+        deleteForm.submit();
+        return;
+    }
 
-        const side = document.createElement('div');
-        side.className = 'pending-side';
+    const result = await offline.submitChange(item);
 
-        const amount = document.createElement('strong');
-        amount.className = isIncome ? 'amount-income' : 'amount-expense';
-        amount.textContent = `${isIncome ? '+' : '-'} $ ${moneyFormat.format(item.datos.monto)}`;
+    if (result.estado === 'enviado' || result.estado === 'descartado') {
+        offline.flashAfterReload(result.conflicto
+            ? 'Movimiento eliminado. Se había modificado desde otro dispositivo o desde el chat.'
+            : (result.error || 'Movimiento eliminado. Ya no cuenta para tu saldo.'));
+        window.location.reload();
+        return;
+    }
 
-        const badge = document.createElement('small');
-        badge.className = `pending-badge ${item.estado === 'rechazado' ? 'is-rejected' : ''}`;
-        badge.textContent = item.estado === 'rechazado' ? 'Rechazado' : 'Pendiente';
+    if (result.estado === 'local') {
+        offline.notify('Movimiento descartado. Todavía no se había enviado al servidor.', { tone: 'success' });
+        return;
+    }
 
-        const discard = document.createElement('button');
-        discard.type = 'button';
-        discard.className = 'pending-discard';
-        discard.textContent = 'Descartar';
-        discard.addEventListener('click', () => {
-            if (confirm('¿Descartar este movimiento? No se va a registrar.')) {
-                queue.remove(item.id);
-            }
-        });
+    if (result.estado === 'rechazado') {
+        offline.notify(result.error, { tone: 'warning' });
+        return;
+    }
 
-        side.append(amount, badge, discard);
-        row.append(info, side);
-        pendingList.append(row);
-    });
-}
+    offline.notify(savedOfflineMessage('La eliminación'), { tone: navigator.onLine ? 'warning' : 'offline' });
+});
 
-if (queue && offline && offline.cuentaId) {
-    window.addEventListener(queue.CHANGE_EVENT, renderPending);
-    window.addEventListener('online', renderPending);
-    window.addEventListener('offline', renderPending);
-    retryButton.addEventListener('click', () => offline.syncNow());
-    renderPending();
 
-    form.addEventListener('submit', async (event) => {
+/* CARGA DE MOVIMIENTOS */
+
+if (queue && offline) {
+    movementForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        showFormError('');
+        showMovementError('');
 
-        const data = Object.fromEntries(new FormData(form).entries());
-        const item = queue.enqueue(offline.cuentaId, data);
+        const item = queue.enqueue(offline.cuentaId, formData());
 
         if (!item) {
             // LocalStorage no disponible (p. ej. modo privado estricto):
             // se usa el envío tradicional del formulario.
-            form.submit();
+            movementForm.submit();
             return;
         }
 
-        if (!navigator.onLine) {
-            resetForm();
-            closeModal();
-            offline.notify('Sin conexión: el movimiento quedó guardado y se enviará cuando vuelva internet.');
-            return;
-        }
+        const result = await runWithButton('Registrando…', () => offline.submitChange(item));
 
-        submitButton.disabled = true;
-        submitButton.textContent = 'Registrando…';
-
-        await offline.syncNow({ silent: true });
-
-        submitButton.disabled = false;
-        submitButton.textContent = submitLabel;
-
-        const stillQueued = queue.all().find((queued) => queued.id === item.id);
-
-        if (!stillQueued) {
+        if (result.estado === 'enviado') {
             offline.flashAfterReload('Movimiento registrado con éxito.');
             window.location.reload();
             return;
         }
 
-        if (stillQueued.estado === 'rechazado') {
+        if (result.estado === 'rechazado') {
             // Con el formulario abierto, el usuario corrige y reenvía.
             queue.remove(item.id);
-            showFormError(stillQueued.error);
+            showMovementError(result.error);
             return;
         }
 
         resetForm();
         closeModal();
-        offline.notify('No pudimos contactar al servidor. El movimiento quedó guardado y se enviará automáticamente.');
+        offline.notify(savedOfflineMessage('El movimiento'), { tone: navigator.onLine ? 'warning' : 'offline' });
     });
 }
 

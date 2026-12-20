@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Inicio | Riplat')
+@section('local-page', 'dashboard')
 
 @section('content')
 
@@ -25,7 +26,7 @@
             Saldo disponible
         </p>
 
-        <h2>
+        <h2 data-local="saldo">
             $ {{ number_format(
                 $resumen['saldo'],
                 0,
@@ -57,7 +58,7 @@
         <div>
             <p>Ingresos</p>
 
-            <strong>
+            <strong data-local="total-ingresos">
                 $ {{ number_format(
                     $resumen['total_ingresos'],
                     0,
@@ -79,7 +80,7 @@
         <div>
             <p>Gastos</p>
 
-            <strong>
+            <strong data-local="total-gastos">
                 $ {{ number_format(
                     $resumen['total_gastos'],
                     0,
@@ -105,6 +106,7 @@
             </div>
         </div>
 
+        <div id="category-panel-body">
         @if(count($resumen['gastos_por_categoria']))
             <div class="category-breakdown">
                 <div class="category-chart-wrap">
@@ -148,6 +150,7 @@
                 Todavía no hay gastos registrados.
             </div>
         @endif
+        </div>
 
     </article>
     <article class="panel">
@@ -160,14 +163,14 @@
                 <h3>Últimos movimientos</h3>
             </div>
 
-            <span class="panel-count">
+            <span class="panel-count" id="recent-count">
                 {{ count($resumen['ultimos_movimientos']) }}
             </span>
 
         </div>
 
 
-        <div class="movement-list">
+        <div class="movement-list" id="recent-movements">
 
             @forelse(
                 $resumen['ultimos_movimientos']
@@ -511,26 +514,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
 
-            const url =
-                `${form.dataset.evaluationUrl}`
-                + `?monto=${encodeURIComponent(amount)}`;
+            const offline = window.RiplatOffline;
+            const canUseLocal = Boolean(offline?.hasLocalData());
+            let data = null;
 
+            // Sin servidor (o con cambios sin enviar, que el servidor todavía
+            // no conoce) se calcula con los datos guardados en el dispositivo.
+            if (canUseLocal && (offline.isOffline() || offline.hasPendingChanges())) {
+                data = { ...offline.evaluarGastoLocal(amount), local: true };
+            } else {
+                const url =
+                    `${form.dataset.evaluationUrl}`
+                    + `?monto=${encodeURIComponent(amount)}`;
 
-            const response = await fetch(url, {
-                headers: {
-                    'Accept': 'application/json'
+                let response;
+
+                try {
+                    response = await fetch(url, {
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+                } catch (networkError) {
+                    if (!canUseLocal) {
+                        throw new Error('No pudimos contactar al servidor. Revisá tu conexión.');
+                    }
+
+                    response = null;
+                    data = { ...offline.evaluarGastoLocal(amount), local: true };
                 }
-            });
 
+                if (response) {
+                    data = await response.json();
 
-            const data = await response.json();
-
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message
-                    ?? 'No se pudo evaluar el gasto.'
-                );
+                    if (!response.ok) {
+                        throw new Error(
+                            data.message
+                            ?? 'No se pudo evaluar el gasto.'
+                        );
+                    }
+                }
             }
 
 
@@ -615,6 +638,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 resultMessage.textContent =
                     'No tenés un saldo mínimo activo '
                     + 'para evaluar este gasto.';
+            }
+
+            if (data.local) {
+                resultMessage.textContent += ' Cálculo hecho con los datos guardados en este dispositivo.';
             }
 
 
