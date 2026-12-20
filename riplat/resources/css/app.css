@@ -2968,19 +2968,87 @@ body.modal-open {
 }
 
 
-/* FILTRO POR FECHAS (movimientos) */
+/* FILTRO POR FECHAS (movimientos): atajos + rango personalizado */
 
 .date-filter {
     display: grid;
-    gap: 12px;
+    gap: 10px;
 
-    margin-bottom: 14px;
-    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.date-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.date-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    padding: 8px 14px;
+
+    border: 1px solid var(--riplat-border);
+    border-radius: 999px;
+
+    background: white;
+    color: var(--riplat-text);
+
+    cursor: pointer;
+
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.date-chip:hover {
+    border-color: var(--riplat-primary);
+}
+
+.date-chip:focus-visible {
+    outline: 2px solid var(--riplat-primary-dark);
+    outline-offset: 2px;
+}
+
+.date-chip.is-active {
+    border-color: var(--riplat-primary);
+
+    background: var(--riplat-primary);
+    color: var(--riplat-dark);
+}
+
+.date-chip svg {
+    width: 15px;
+    height: 15px;
+
+    transition: transform 0.15s ease;
+}
+
+.date-chip-custom[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.date-filter-custom {
+    display: grid;
+    gap: 10px;
+
+    padding: 12px;
 
     border: 1px solid var(--riplat-border);
     border-radius: 16px;
 
     background: var(--riplat-background);
+}
+
+.date-filter-custom[hidden] {
+    display: none;
 }
 
 .date-filter-fields {
@@ -2989,40 +3057,104 @@ body.modal-open {
     gap: 10px;
 }
 
-.date-filter .form-field > input {
+/*
+ * Los <input type="date"> nativos (sobre todo Safari de iPhone) tienen un
+ * ancho mínimo propio e ignoran el de la grilla: sin esto se superponen.
+ */
+.date-filter .form-field {
     min-width: 0;
-    padding: 11px 12px;
 }
 
-.date-filter-actions {
-    display: flex;
-    gap: 10px;
+.date-input {
+    position: relative;
+    min-width: 0;
 }
 
-.date-filter-actions .primary-button,
-.date-filter-actions .secondary-button {
+/*
+ * Texto guía propio: Safari deja vacío un campo de fecha sin valor y cada
+ * navegador muestra otra cosa. Se oculta al tocar el campo o con fecha.
+ */
+.date-input-placeholder {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
+    gap: 7px;
 
+    color: var(--riplat-muted);
+
+    font-size: 0.92rem;
+    pointer-events: none;
+
+    transform: translateY(-50%);
+}
+
+.date-input-placeholder svg {
+    width: 17px;
+    height: 17px;
+}
+
+.date-input:not(.is-empty) .date-input-placeholder,
+.date-input:focus-within .date-input-placeholder {
+    display: none;
+}
+
+/* Mismos estilos que .form-field > input (el campo ahora está envuelto). */
+.date-input > input[type="date"] {
+    border: 1px solid var(--riplat-border);
+    border-radius: 13px;
+
+    outline: none;
+
+    background: white;
+    color: var(--riplat-text);
+
+    font-family: inherit;
+}
+
+.date-input > input[type="date"]:focus {
+    border-color: var(--riplat-primary);
+}
+
+.date-input.is-empty input[type="date"]:not(:focus)::-webkit-datetime-edit {
+    color: transparent;
+}
+
+.date-input.is-empty input[type="date"]:not(:focus)::-webkit-calendar-picker-indicator {
+    opacity: 0;
+}
+
+.date-filter .date-input > input[type="date"],
+.date-filter .form-field > input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    max-width: 100%;
+
+    padding: 11px 12px;
+
+    /* 16px evita que iOS haga zoom al tocar el campo. */
+    font-size: 16px;
+    line-height: 1.2;
+    text-align: left;
+}
+
+.date-filter input[type="date"]::-webkit-date-and-time-value {
+    min-height: 1.2em;
+    text-align: left;
+}
+
+.date-filter-apply {
     padding: 11px 16px;
 
     cursor: pointer;
-    text-decoration: none;
-}
-
-.date-filter-actions .primary-button {
-    flex: 1;
-}
-
-.date-filter-actions .secondary-button {
-    width: auto;
-}
-
-.date-filter-actions svg {
-    width: 17px;
-    height: 17px;
 }
 
 .date-filter-error {
@@ -3032,14 +3164,21 @@ body.modal-open {
     font-weight: 700;
 }
 
+@media (max-width: 360px) {
+    .date-filter-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (min-width: 900px) {
-    .date-filter {
+    .date-filter-custom {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: end;
     }
 
-    .date-filter-actions .primary-button {
+    .date-filter-apply {
         width: auto;
+        min-height: 46px;
     }
 
     .date-filter-error {

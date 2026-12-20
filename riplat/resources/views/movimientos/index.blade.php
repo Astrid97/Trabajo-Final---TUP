@@ -77,59 +77,103 @@
     </div>
 
     @php
-        $filtroActivo = request()->filled('fecha_desde') || request()->filled('fecha_hasta');
+        $filtroDesde = old('fecha_desde', request('fecha_desde')) ?: null;
+        $filtroHasta = old('fecha_hasta', request('fecha_hasta')) ?: null;
+        $hayErrorFiltro = $errors->has('fecha_desde') || $errors->has('fecha_hasta');
+
+        $periodoActivo = collect($periodos)->search(
+            fn ($periodo) => $periodo['desde'] === $filtroDesde && $periodo['hasta'] === $filtroHasta
+        );
+        $personalizado = $periodoActivo === false || $hayErrorFiltro;
+
+        $fechaCorta = fn ($fecha) => \Illuminate\Support\Carbon::parse($fecha)->format('d/m');
+        $etiquetaPersonalizada = match (true) {
+            $hayErrorFiltro || (! $filtroDesde && ! $filtroHasta) => 'Elegir fechas',
+            $filtroDesde && $filtroHasta => $fechaCorta($filtroDesde).' – '.$fechaCorta($filtroHasta),
+            (bool) $filtroDesde => 'Desde '.$fechaCorta($filtroDesde),
+            default => 'Hasta '.$fechaCorta($filtroHasta),
+        };
     @endphp
 
+    {{-- Filtro por fechas: atajos + rango personalizado (ver resources/js/date-filter.js) --}}
     <form
         class="date-filter"
         method="GET"
         action="{{ route('movimientos.index', $cuentaId) }}"
         aria-label="Filtrar movimientos por fecha"
     >
-        <div class="date-filter-fields">
-            <div class="form-field">
-                <label for="fecha_desde">Desde</label>
-                <input
-                    id="fecha_desde"
-                    name="fecha_desde"
-                    type="date"
-                    value="{{ request('fecha_desde') }}"
-                >
-            </div>
+        <div class="date-filter-chips" role="group" aria-label="Período">
+            @foreach($periodos as $clave => $periodo)
+                <a
+                    href="{{ route('movimientos.index', array_filter([
+                        'cuentaId' => $cuentaId,
+                        'fecha_desde' => $periodo['desde'],
+                        'fecha_hasta' => $periodo['hasta'],
+                    ])) }}"
+                    class="date-chip {{ ! $personalizado && $periodoActivo === $clave ? 'is-active' : '' }}"
+                    data-preset="{{ $clave }}"
+                    @if(! $personalizado && $periodoActivo === $clave) aria-current="true" @endif
+                >{{ $periodo['etiqueta'] }}</a>
+            @endforeach
 
-            <div class="form-field">
-                <label for="fecha_hasta">Hasta</label>
-                <input
-                    id="fecha_hasta"
-                    name="fecha_hasta"
-                    type="date"
-                    value="{{ request('fecha_hasta') }}"
-                >
-            </div>
+            <button
+                type="button"
+                class="date-chip date-chip-custom {{ $personalizado ? 'is-active' : '' }}"
+                aria-expanded="{{ $personalizado ? 'true' : 'false' }}"
+                aria-controls="date-filter-custom"
+            >
+                <span class="date-chip-label">{{ $etiquetaPersonalizada }}</span>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
+            </button>
         </div>
 
-        <div class="date-filter-actions">
-            <button type="submit" class="primary-button">
-                <i data-lucide="calendar-search" aria-hidden="true"></i>
-                Filtrar
+        <div class="date-filter-custom" id="date-filter-custom" @unless($personalizado) hidden @endunless>
+            <div class="date-filter-fields">
+                <div class="form-field">
+                    <label for="fecha_desde">Desde</label>
+                    <div class="date-input {{ $filtroDesde ? '' : 'is-empty' }}">
+                        <input
+                            id="fecha_desde"
+                            name="fecha_desde"
+                            type="date"
+                            value="{{ $filtroDesde }}"
+                        >
+                        <span class="date-input-placeholder" aria-hidden="true">
+                            <i data-lucide="calendar" aria-hidden="true"></i>
+                            Elegir fecha
+                        </span>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="fecha_hasta">Hasta</label>
+                    <div class="date-input {{ $filtroHasta ? '' : 'is-empty' }}">
+                        <input
+                            id="fecha_hasta"
+                            name="fecha_hasta"
+                            type="date"
+                            value="{{ $filtroHasta }}"
+                            @if($filtroDesde) min="{{ $filtroDesde }}" @endif
+                        >
+                        <span class="date-input-placeholder" aria-hidden="true">
+                            <i data-lucide="calendar" aria-hidden="true"></i>
+                            Elegir fecha
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="primary-button date-filter-apply">
+                Aplicar
             </button>
 
-            <a
-                href="{{ route('movimientos.index', $cuentaId) }}"
-                class="secondary-button date-filter-clear"
-                @unless($filtroActivo) hidden @endunless
-            >
-                <i data-lucide="x" aria-hidden="true"></i>
-                Limpiar
-            </a>
+            @error('fecha_hasta')
+                <p class="date-filter-error">{{ $message }}</p>
+            @enderror
+            @error('fecha_desde')
+                <p class="date-filter-error">{{ $message }}</p>
+            @enderror
         </div>
-
-        @error('fecha_hasta')
-            <p class="date-filter-error">{{ $message }}</p>
-        @enderror
-        @error('fecha_desde')
-            <p class="date-filter-error">{{ $message }}</p>
-        @enderror
     </form>
 
 

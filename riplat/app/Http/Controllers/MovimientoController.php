@@ -39,7 +39,41 @@ class MovimientoController extends Controller
             'movimientos' => $movimientos,
             'categorias' => $categorias,
             'cuentaId' => $cuentaId,
+            'periodos' => $this->periodosFiltro(),
         ]);
+    }
+
+    /**
+     * Atajos del filtro por fechas. El navegador los recalcula con la fecha
+     * del dispositivo (resources/js/date-filter.js), asi que tienen que
+     * coincidir con los de alla.
+     */
+    private function periodosFiltro(): array
+    {
+        $hoy = now();
+
+        return [
+            'todos' => [
+                'etiqueta' => 'Todos',
+                'desde' => null,
+                'hasta' => null,
+            ],
+            'este-mes' => [
+                'etiqueta' => 'Este mes',
+                'desde' => $hoy->copy()->startOfMonth()->toDateString(),
+                'hasta' => $hoy->copy()->endOfMonth()->toDateString(),
+            ],
+            'mes-pasado' => [
+                'etiqueta' => 'Mes pasado',
+                'desde' => $hoy->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(),
+                'hasta' => $hoy->copy()->subMonthNoOverflow()->endOfMonth()->toDateString(),
+            ],
+            'ultimos-7' => [
+                'etiqueta' => 'Últimos 7 días',
+                'desde' => $hoy->copy()->subDays(6)->toDateString(),
+                'hasta' => $hoy->toDateString(),
+            ],
+        ];
     }
 
     public function store(StoreMovimientoRequest $request)

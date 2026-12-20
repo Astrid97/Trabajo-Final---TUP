@@ -1,13 +1,14 @@
 import './bootstrap';
-import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, Share, CalendarSearch, X } from 'lucide';
+import { createIcons, House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, Share, ChevronDown, Calendar } from 'lucide';
 import { ArcElement, Chart, DoughnutController, Tooltip } from 'chart.js';
 import { detectInstallPlatform, getInstallGuide } from './pwa-install-guide';
 import { clearAll, deleteOtherSnapshots, getSnapshot, pull } from './offline/local-store';
 import { buildView, evaluarGasto } from './offline/local-view';
 import { clearPages, purgeOtherAccounts, warmPages } from './offline/page-cache';
 import { setupLocalPages } from './offline/pages';
+import { setupDateFilter } from './date-filter';
 
-createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, CalendarSearch, X } });
+createIcons({ icons: { House, ArrowLeftRight, Sparkles, CircleUserRound, Plus, LogOut, Eye, EyeOff, Download, Trash2, Pencil, ChevronDown, Calendar } });
 
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
 	const targetId = button.dataset.passwordToggle;
@@ -237,6 +238,7 @@ if (categoryChartData && categoryCanvas) {
 	drawCategoryChart(categoryCanvas, JSON.parse(categoryChartData.dataset.categories));
 }
 
+setupDateFilter();
 setupOfflineSync();
 
 /*

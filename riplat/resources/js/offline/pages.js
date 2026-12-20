@@ -9,6 +9,7 @@
 
 import { categoryBreakdown, emptyState, movementRow } from './render';
 import { describeOps, filterByDate, formatAmount } from './local-view';
+import { currentDateFilter } from '../date-filter';
 
 export function setupLocalPages(offline) {
 	const page = document.querySelector('[data-local-page]')?.dataset.localPage;
@@ -80,14 +81,6 @@ function renderDashboard(view, offline) {
 
 /* MOVIMIENTOS */
 
-function currentFilter() {
-	const params = new URLSearchParams(window.location.search);
-	return {
-		desde: params.get('fecha_desde') || '',
-		hasta: params.get('fecha_hasta') || '',
-	};
-}
-
 function renderMovements(view, offline) {
 	const list = document.getElementById('movement-list');
 
@@ -95,27 +88,19 @@ function renderMovements(view, offline) {
 		return;
 	}
 
-	const { desde, hasta } = currentFilter();
-	const form = document.querySelector('.date-filter');
+	// Los chips y el panel los maneja date-filter.js; acá solo se filtra.
+	const { desde, hasta } = currentDateFilter();
+	const panel = document.querySelector('.date-filter-custom');
 	const invalid = desde && hasta && hasta < desde;
 
-	if (form) {
-		form.querySelector('#fecha_desde').value = desde;
-		form.querySelector('#fecha_hasta').value = hasta;
-
-		const clear = form.querySelector('.date-filter-clear');
-
-		if (clear) {
-			clear.hidden = !desde && !hasta;
-		}
-
-		form.querySelectorAll('.date-filter-error').forEach((node) => node.remove());
+	if (panel) {
+		panel.querySelectorAll('.date-filter-error').forEach((node) => node.remove());
 
 		if (invalid) {
 			const error = document.createElement('p');
 			error.className = 'date-filter-error';
 			error.textContent = 'La fecha "hasta" debe ser igual o posterior a la fecha "desde".';
-			form.append(error);
+			panel.append(error);
 		}
 	}
 
