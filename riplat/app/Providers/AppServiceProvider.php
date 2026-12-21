@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Categoria;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use App\Repositories\Contracts\MovimientoRepositoryInterface;
@@ -26,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         // Datos minimos para cargar movimientos sin conexion: la cuenta del
         // usuario y el catalogo de categorias (no incluye saldos ni movimientos).
         View::composer('layouts.app', function ($view): void {
