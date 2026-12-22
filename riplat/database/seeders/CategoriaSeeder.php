@@ -13,11 +13,15 @@ class CategoriaSeeder extends Seeder
         $categorias = [
             // Gastos
             ['nombre' => 'Comida', 'tipo' => 'GASTO'],
-            ['nombre' => 'Transporte', 'tipo' => 'GASTO'],
-            ['nombre' => 'Ropa', 'tipo' => 'GASTO'],
+            ['nombre' => 'Supermercado', 'tipo' => 'GASTO'],
+            ['nombre' => 'Hogar', 'tipo' => 'GASTO'],
             ['nombre' => 'Servicios', 'tipo' => 'GASTO'],
-            ['nombre' => 'Entretenimiento', 'tipo' => 'GASTO'],
+            ['nombre' => 'Transporte', 'tipo' => 'GASTO'],
+            ['nombre' => 'Educación', 'tipo' => 'GASTO'],
             ['nombre' => 'Salud', 'tipo' => 'GASTO'],
+            ['nombre' => 'Mascota', 'tipo' => 'GASTO'],
+            ['nombre' => 'Ropa', 'tipo' => 'GASTO'],
+            ['nombre' => 'Entretenimiento', 'tipo' => 'GASTO'],
             ['nombre' => 'Otros gastos', 'tipo' => 'GASTO'],
 
             // Ingresos
