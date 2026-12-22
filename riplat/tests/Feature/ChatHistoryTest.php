@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Categoria;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -76,5 +77,80 @@ class ChatHistoryTest extends TestCase
             ->assertJson(['status' => 'ok']);
 
         $this->assertDatabaseCount('mensajes_chat', 0);
+    }
+
+    public function test_chat_can_register_multiple_movements_in_a_single_message(): void
+    {
+        config([
+            'services.gemini.key' => 'test-key',
+            'services.gemini.models' => ['gemini-test'],
+        ]);
+
+        $supermercado = Categoria::create(['nombre' => 'Supermercado', 'tipo' => 'GASTO']);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                [
+                                    'functionCall' => [
+                                        'name' => 'registrar_movimiento',
+                                        'args' => [
+                                            'tipo' => 'GASTO',
+                                            'monto' => 13000,
+                                            'categoria' => 'Supermercado',
+                                            'descripcion' => 'Pollo',
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    'functionCall' => [
+                                        'name' => 'registrar_movimiento',
+                                        'args' => [
+                                            'tipo' => 'GASTO',
+                                            'monto' => 6500,
+                                            'categoria' => 'Supermercado',
+                                            'descripcion' => 'Verduras',
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        /** @var User $user */
+        $user = User::factory()->create();
+        $cuenta = $user->cuenta()->create(['nombre' => 'Cuenta principal', 'moneda' => 'ARS']);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('assistant.chat'), [
+                'mensaje' => 'compré pollo por 13 mil y verduras por 6500',
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success');
+
+        $this->assertStringContainsString('Registré 2 movimientos', (string) $response->json('message'));
+
+        $this->assertDatabaseHas('movimientos', [
+            'cuenta_id' => $cuenta->id,
+            'categoria_id' => $supermercado->id,
+            'tipo' => 'GASTO',
+            'monto' => 13000,
+            'descripcion' => 'Pollo',
+        ]);
+
+        $this->assertDatabaseHas('movimientos', [
+            'cuenta_id' => $cuenta->id,
+            'categoria_id' => $supermercado->id,
+            'tipo' => 'GASTO',
+            'monto' => 6500,
+            'descripcion' => 'Verduras',
+        ]);
     }
 }

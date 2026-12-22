@@ -180,6 +180,9 @@ class AssistantService
             .'ese monto; no lo configures por inferencia. '
             .'Usá registrar_movimiento solo si afirma que el gasto o ingreso ya ocurrió (por ejemplo "compré", '
             .'"ya gasté" o "pagué"). '
+            .'Si menciona varios gastos o ingresos en un mismo mensaje (por ejemplo "compré pollo por 13000 y '
+            .'verduras por 6500"), invocá registrar_movimiento una vez por cada movimiento con su monto, '
+            .'categoría y descripción correspondiente. '
             .'Si pide corregir, cambiar o editar un movimiento que ya registró (por ejemplo "me equivoqué, '
             .'eran 5000", "cambiá la categoría del gasto del super"), usá modificar_movimiento: en los '
             .'criterios poné los datos que identifican el movimiento tal como está registrado y en los '
@@ -197,6 +200,21 @@ class AssistantService
         $response = $this->gemini->analyzeIntent($prompt, $tools, $instruccionSistema);
         $parts = $response['candidates'][0]['content']['parts'] ?? [];
 
+        $registros = [];
+        foreach ($parts as $part) {
+            if (($part['functionCall']['name'] ?? null) === 'registrar_movimiento') {
+                $registros[] = $part['functionCall']['args'] ?? [];
+            }
+        }
+
+        if (count($registros) === 1) {
+            return $this->ejecutarRegistro($registros[0], $cuenta);
+        }
+
+        if (count($registros) > 1) {
+            return $this->ejecutarRegistrosMultiples($registros, $cuenta);
+        }
+
         foreach ($parts as $part) {
             if (! isset($part['functionCall'])) {
                 continue;
@@ -204,10 +222,6 @@ class AssistantService
 
             $functionCall = $part['functionCall'];
             $args = $functionCall['args'] ?? [];
-
-            if (($functionCall['name'] ?? null) === 'registrar_movimiento') {
-                return $this->ejecutarRegistro($args, $cuenta);
-            }
 
             if (($functionCall['name'] ?? null) === 'evaluar_gasto') {
                 return $this->evaluarGasto($args, $cuenta);
@@ -469,6 +483,51 @@ class AssistantService
             'status' => 'success',
             'message' => "¡Listo! Registré un {$args['tipo']} de \${$args['monto']} en la categoría {$categoria->nombre}.",
             'movimiento' => $movimiento,
+        ];
+    }
+
+    private function ejecutarRegistrosMultiples(array $registros, Cuenta $cuenta): array
+    {
+        $movimientos = [];
+        $resumenes = [];
+        $errores = [];
+
+        foreach ($registros as $args) {
+            $resultado = $this->ejecutarRegistro($args, $cuenta);
+
+            if (($resultado['status'] ?? null) === 'success' && isset($resultado['movimiento'])) {
+                $mov = $resultado['movimiento'];
+                $movimientos[] = $mov;
+
+                $detalle = trim((string) ($args['descripcion'] ?? ''));
+                $categoriaNombre = (string) ($args['categoria'] ?? '');
+                $montoFormateado = $this->formatearDinero((float) $mov->monto);
+
+                $resumenes[] = "{$mov->tipo} de {$montoFormateado} en {$categoriaNombre}"
+                    .($detalle !== '' ? " ({$detalle})" : '');
+            } else {
+                $errores[] = (string) ($resultado['message'] ?? 'No se pudo registrar uno de los movimientos.');
+            }
+        }
+
+        if ($movimientos === []) {
+            return [
+                'status' => 'info',
+                'message' => implode(' ', $errores),
+            ];
+        }
+
+        $cantidad = count($movimientos);
+        $mensaje = "¡Listo! Registré {$cantidad} movimientos: ".implode('; ', $resumenes).'.';
+
+        if ($errores !== []) {
+            $mensaje .= ' Aviso: '.implode(' ', $errores);
+        }
+
+        return [
+            'status' => 'success',
+            'message' => $mensaje,
+            'movimientos' => $movimientos,
         ];
     }
 }
