@@ -15,7 +15,7 @@ Route::get('/', function () {
     $user = Auth::user();
 
     if (! $user) {
-        return redirect()->route('login');
+        return view('welcome');
     }
 
     $cuenta = $user->cuenta;

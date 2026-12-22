@@ -17,7 +17,7 @@
 </head>
 <body class="auth-page">
     <main class="auth-shell @yield('shell-class')">
-        <a class="auth-brand" href="{{ route('login') }}" aria-label="Riplat, inicio">
+        <a class="auth-brand" href="{{ route('home') }}" aria-label="Riplat, inicio">
             <span class="auth-brand-mark">
                 <img src="{{ asset('images/riplat-logo-light.jpg') }}" alt="">
             </span>
