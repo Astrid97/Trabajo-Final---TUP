@@ -12,9 +12,17 @@
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: #ffffff; border-radius: 16px; border: 1px solid #d9e7e7; overflow: hidden;">
                     <tr>
                         <td style="padding: 28px 32px 20px; text-align: center; border-bottom: 1px solid #edf4f4;">
-                            @if(isset($message) && file_exists(public_path('images/riplat-logo-light.jpg')))
+                            @php
+                                $appUrl = rtrim((string) config('app.url', ''), '/');
+                                $logoSrc = str_starts_with($appUrl, 'https://')
+                                    ? $appUrl.'/images/riplat-logo-light.jpg'
+                                    : (isset($message) && file_exists(public_path('images/riplat-logo-light.jpg'))
+                                        ? $message->embed(public_path('images/riplat-logo-light.jpg'))
+                                        : null);
+                            @endphp
+                            @if($logoSrc)
                                 <img
-                                    src="{{ $message->embed(public_path('images/riplat-logo-light.jpg')) }}"
+                                    src="{{ $logoSrc }}"
                                     alt="Riplat"
                                     width="52"
                                     height="52"

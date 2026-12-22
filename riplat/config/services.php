@@ -47,4 +47,10 @@ return [
         'retry_delay_ms' => (int) env('GEMINI_RETRY_DELAY_MS', 500),
     ],
 
+    'brevo' => [
+        'key' => env('BREVO_API_KEY', ''),
+        'endpoint' => env('BREVO_API_ENDPOINT', 'https://api.brevo.com/v3/smtp/email'),
+        'timeout' => (int) env('BREVO_TIMEOUT', 10),
+    ],
+
 ];
