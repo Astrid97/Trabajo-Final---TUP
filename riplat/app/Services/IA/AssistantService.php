@@ -481,7 +481,7 @@ class AssistantService
 
         return [
             'status' => 'success',
-            'message' => "¡Listo! Registré un {$args['tipo']} de \${$args['monto']} en la categoría {$categoria->nombre}.",
+            'message' => "¡Listo! Registré un {$args['tipo']} de ".$this->formatearDinero((float) $movimiento->monto)." en la categoría {$categoria->nombre}.",
             'movimiento' => $movimiento,
         ];
     }
