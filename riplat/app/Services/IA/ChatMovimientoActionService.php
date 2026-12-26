@@ -449,7 +449,7 @@ class ChatMovimientoActionService
 
     private function dinero(float $monto): string
     {
-        return '$ '.number_format($monto, 0, ',', '.');
+        return '$ '.number_format($monto, 2, ',', '.');
     }
 
     private function cacheKey(Cuenta $cuenta): string

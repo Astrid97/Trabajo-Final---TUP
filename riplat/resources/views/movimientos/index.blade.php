@@ -227,7 +227,7 @@
 
                         $ {{ number_format(
                             $movimiento->monto,
-                            0,
+                            2,
                             ',',
                             '.'
                         ) }}
@@ -264,7 +264,7 @@
                             data-movement-id="{{ $movimiento->id }}"
                             data-client-uuid=""
                             data-version="{{ $movimiento->version }}"
-                            data-movement-label="{{ $movimiento->tipo === 'INGRESO' ? 'el ingreso' : 'el gasto' }} de $ {{ number_format($movimiento->monto, 0, ',', '.') }} ({{ $movimiento->descripcion ?? $movimiento->categoria->nombre }})"
+                            data-movement-label="{{ $movimiento->tipo === 'INGRESO' ? 'el ingreso' : 'el gasto' }} de $ {{ number_format($movimiento->monto, 2, ',', '.') }} ({{ $movimiento->descripcion ?? $movimiento->categoria->nombre }})"
                         >
                             @csrf
                             @method('DELETE')

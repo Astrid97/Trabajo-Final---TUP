@@ -181,7 +181,7 @@ function drawCategoryChart(canvas, categories) {
 	const currencyFormatter = new Intl.NumberFormat('es-AR', {
 		style: 'currency',
 		currency: 'ARS',
-		maximumFractionDigits: 0,
+		maximumFractionDigits: 2,
 	});
 
 	categoryChart?.destroy();

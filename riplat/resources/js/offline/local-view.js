@@ -231,9 +231,11 @@ export function formatDate(isoDate) {
 	return day && month && year ? `${day}/${month}/${year}` : (isoDate || '');
 }
 
-const integerFormat = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
+const decimalFormat = new Intl.NumberFormat('es-AR', {
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2,
+});
 
-/** Igual que number_format($monto, 0, ',', '.') de las vistas Blade. */
 export function formatAmount(value) {
-	return integerFormat.format(Number(value) || 0);
+	return decimalFormat.format(Number(value) || 0);
 }

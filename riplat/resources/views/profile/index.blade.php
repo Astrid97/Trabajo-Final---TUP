@@ -31,7 +31,7 @@
                 <div>
                     <span class="profile-accordion-title">Reglas financieras</span>
                     <span class="profile-accordion-subtitle" data-local="saldo-minimo">
-                        Saldo mínimo{{ $saldoMinimo !== null ? ' · $ '.number_format((float) $saldoMinimo, 0, ',', '.') : ' · Sin configurar' }}
+                        Saldo mínimo{{ $saldoMinimo !== null ? ' · $ '.number_format((float) $saldoMinimo, 2, ',', '.') : ' · Sin configurar' }}
                     </span>
                 </div>
                 <span class="profile-accordion-chevron" aria-hidden="true"></span>

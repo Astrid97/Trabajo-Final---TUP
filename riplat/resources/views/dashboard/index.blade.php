@@ -29,7 +29,7 @@
         <h2 data-local="saldo">
             $ {{ number_format(
                 $resumen['saldo'],
-                0,
+                2,
                 ',',
                 '.'
             ) }}
@@ -61,7 +61,7 @@
             <strong data-local="total-ingresos">
                 $ {{ number_format(
                     $resumen['total_ingresos'],
-                    0,
+                    2,
                     ',',
                     '.'
                 ) }}
@@ -83,7 +83,7 @@
             <strong data-local="total-gastos">
                 $ {{ number_format(
                     $resumen['total_gastos'],
-                    0,
+                    2,
                     ',',
                     '.'
                 ) }}
@@ -117,7 +117,7 @@
                     ></canvas>
                     <div class="category-chart-center" aria-hidden="true">
                         <span>Total gastos</span>
-                        <strong>$ {{ number_format($resumen['total_gastos'], 0, ',', '.') }}</strong>
+                        <strong>$ {{ number_format($resumen['total_gastos'], 2, ',', '.') }}</strong>
                     </div>
                 </div>
 
@@ -131,7 +131,7 @@
                             <span class="category-swatch" aria-hidden="true"></span>
                             <div class="category-info">
                                 <strong>{{ $gasto['categoria'] }}</strong>
-                                <span>$ {{ number_format($gasto['total'], 0, ',', '.') }}</span>
+                                <span>$ {{ number_format($gasto['total'], 2, ',', '.') }}</span>
                             </div>
                             <strong class="category-percentage">
                                 {{ number_format($gasto['porcentaje'], 1, ',', '.') }}%
@@ -228,7 +228,7 @@
 
                         $ {{ number_format(
                             $movimiento->monto,
-                            0,
+                            2,
                             ',',
                             '.'
                         ) }}
@@ -312,7 +312,7 @@
                     id="expense-amount"
                     name="monto"
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="0.01"
                     placeholder="100000"
                     required
@@ -484,7 +484,8 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 style: 'currency',
                 currency: 'ARS',
-                maximumFractionDigits: 0
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
             }
         ).format(value);
     };

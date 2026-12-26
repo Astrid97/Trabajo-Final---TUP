@@ -70,7 +70,7 @@ class AssistantService
                         'type' => 'OBJECT',
                         'properties' => [
                             'tipo' => ['type' => 'STRING', 'enum' => ['INGRESO', 'GASTO']],
-                            'monto' => ['type' => 'INTEGER'],
+                            'monto' => ['type' => 'NUMBER'],
                             'categoria' => ['type' => 'STRING', 'enum' => $categoriasValidas],
                             'descripcion' => ['type' => 'STRING'],
                         ],
@@ -421,7 +421,7 @@ class AssistantService
 
     private function formatearDinero(float $monto): string
     {
-        return '$ '.number_format($monto, 0, ',', '.');
+        return '$ '.number_format($monto, 2, ',', '.');
     }
 
     private function ejecutarRegistro(array $args, Cuenta $cuenta)
